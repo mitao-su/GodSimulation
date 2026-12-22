@@ -1,5 +1,7 @@
 # Milestone Architecture Hardening Implementation Plan
 
+> **历史快照（2026-08-31，归档标注）**：本文记录当时架构加固的实施步骤与结论，**不作为现行契约**。现行口径以 TODO 第 1 节约束、AGENTS.md §6「关键架构事实」与 `docs/architecture/overview.md` 为准。已知被后续推翻：调用建立阶段 `canStart` 预筛 → 首步世界条件校验（AGENTS.md §6）、`buildTaskOptions` 动态候选 → 直接 operation 引用（overview §13）。Event + Snapshot 原子检查点、记忆引用真实 Event ID 与按世界/分支隔离的 SQLite 记录仍成立（AGENTS.md §2 工程红线 3/4、TODO 条目 405）。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Remove official-furniture knowledge from the simulation core, make every new memory traceable to a real Event, and persist each semantic world boundary as one atomic SQLite checkpoint.

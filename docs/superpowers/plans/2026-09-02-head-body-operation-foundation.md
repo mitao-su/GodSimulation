@@ -1,5 +1,7 @@
 # HEAD/BODY Operation Foundation Implementation Plan
 
+> **历史快照（2026-09-02，归档标注）**：本文记录当时双轨地基的实施步骤，**不作为现行契约**；现行口径以 TODO 第 1 节约束、AGENTS.md §6 与 `docs/architecture/overview.md` 为准。本 plan「删除 `HANDS`、`HEAD/BODY` 双轨」的结论仍成立（TODO 约束 6、AGENTS.md §6），是后续实施的正面样板；但文中 `taskOptionId` / `replace(taskOptionId, arguments)` 的动态候选语义已被 W1-C（PR #13）与 W1-X（`7fe2169`）推翻，现行决策协议见 overview §13 与 `DirectTaskDecisionSchema`。`activeOperations` 与快照恢复不重算时长等契约仍成立（AGENTS.md §6、约束 52/53）。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace the legacy single-goal executor with a recoverable `HEAD/BODY` operation foundation in which two independent calls advance in parallel, synchronized calls share one identity, and any non-empty call completion freezes the world without disturbing its peer.

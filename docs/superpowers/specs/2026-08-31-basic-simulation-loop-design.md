@@ -4,6 +4,8 @@
 
 日期：2026-08-31
 
+> **历史快照（2026-08-31，归档标注）**：本文记录当时的设计规格，**不作为现行契约**；现行口径以 TODO 第 1 节约束、AGENTS.md §6 与 `docs/architecture/overview.md` 为准。已知被后续推翻：`HANDS` 三轨 → `HEAD/BODY` 双轨（约束 6、AGENTS.md §6）；`goalOptions` 动态候选 → 直接 operation 引用（overview §13）；`SubjectiveDecisionContext` / `DecisionPromptInput` 的具体形状以现行 `packages/protocol/src/model/decision-contract.ts` 为准。
+
 目标平台：本地浏览器
 
 实现语言：TypeScript
