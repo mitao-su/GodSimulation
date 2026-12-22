@@ -42,6 +42,10 @@ class FakeSocket {
   receive(data: unknown): void {
     this.onmessage?.({ data: JSON.stringify(data) });
   }
+
+  receiveRaw(data: string): void {
+    this.onmessage?.({ data });
+  }
 }
 
 describe("WorldClient", () => {
@@ -69,6 +73,32 @@ describe("WorldClient", () => {
     expect(received).toEqual([view()]);
     client.disconnect();
     expect(connectedSocket?.closed).toBe(true);
+  });
+
+  it("reports malformed JSON and protocol mismatch instead of silently dropping them", () => {
+    let socket: FakeSocket | null = null;
+    const client = new WorldClient({
+      locationHref: "http://127.0.0.1:5173/",
+      webSocketFactory(url) {
+        socket = new FakeSocket(url);
+        return socket;
+      },
+      fetchImplementation: vi.fn(),
+    });
+    const errors: string[] = [];
+    client.subscribeErrors((message) => errors.push(message));
+    const received: WorldView[] = [];
+    client.subscribe((nextView) => received.push(nextView));
+
+    client.connect();
+    const connectedSocket = socket as FakeSocket | null;
+    connectedSocket?.receiveRaw("not-json");
+    connectedSocket?.receive({ arbitrary: "hidden world state" });
+    connectedSocket?.receive(view());
+
+    expect(errors).toEqual(["世界视图消息不是合法 JSON", "世界视图协议不匹配"]);
+    expect(received).toEqual([view()]);
+    client.disconnect();
   });
 
   it("posts parsed commands to the local command endpoint", async () => {

@@ -13,6 +13,7 @@ interface WorldSocket {
 
 export interface WorldClientPort {
   subscribe(listener: (view: WorldView) => void): () => void;
+  subscribeErrors(listener: (message: string) => void): () => void;
   send(command: WorldCommand): Promise<void>;
   connect(): void;
   disconnect(): void;
@@ -31,6 +32,7 @@ export class WorldClient implements WorldClientPort {
   readonly #fetch: typeof fetch;
   readonly #reconnectDelayMs: number;
   readonly #listeners = new Set<(view: WorldView) => void>();
+  readonly #errorListeners = new Set<(message: string) => void>();
   #socket: WorldSocket | null = null;
   #view: WorldView | null = null;
   #reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -48,6 +50,11 @@ export class WorldClient implements WorldClientPort {
     this.#listeners.add(listener);
     if (this.#view) listener(this.#view);
     return () => this.#listeners.delete(listener);
+  }
+
+  subscribeErrors(listener: (message: string) => void): () => void {
+    this.#errorListeners.add(listener);
+    return () => this.#errorListeners.delete(listener);
   }
 
   connect(): void {
@@ -78,6 +85,10 @@ export class WorldClient implements WorldClientPort {
     }
   }
 
+  #reportError(message: string): void {
+    for (const listener of this.#errorListeners) listener(message);
+  }
+
   #openSocket(): void {
     if (!this.#connected || this.#socket) return;
     const endpoint = new URL("/api/events", this.#location);
@@ -89,10 +100,14 @@ export class WorldClient implements WorldClientPort {
       try {
         value = JSON.parse(event.data) as unknown;
       } catch {
+        this.#reportError("世界视图消息不是合法 JSON");
         return;
       }
       const parsed = WorldViewSchema.safeParse(value);
-      if (!parsed.success) return;
+      if (!parsed.success) {
+        this.#reportError("世界视图协议不匹配");
+        return;
+      }
       this.#view = parsed.data;
       for (const listener of this.#listeners) listener(parsed.data);
     };

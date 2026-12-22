@@ -206,6 +206,7 @@ describe("event strip", () => {
     expect(screen.getByRole("group", { name: "Alice 决策错误" })).toBeVisible();
     expect(screen.getByText("模型协议不匹配")).toBeVisible();
     expect(screen.queryByRole("button", { name: "重试 Alice 的决策" })).toBeNull();
+    expect(onRetry).not.toHaveBeenCalled();
   });
 
   it("offers a retry command for a retryable decision error", async () => {
@@ -225,5 +226,6 @@ describe("event strip", () => {
     expect(within(failure).getByText("决策")).toBeVisible();
     expect(within(failure).getByText("决策失败")).toBeVisible();
     expect(screen.queryByRole("button", { name: "重试 Alice 的决策" })).toBeNull();
+    expect(onRetry).not.toHaveBeenCalled();
   });
 });

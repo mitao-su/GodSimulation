@@ -52,12 +52,18 @@ export function App({ client }: AppProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [commandPending, setCommandPending] = useState(false);
   const [commandError, setCommandError] = useState<string | null>(null);
+  const [transportError, setTransportError] = useState<string | null>(null);
 
   useEffect(() => {
-    const unsubscribe = client.subscribe(setView);
+    const unsubscribe = client.subscribe((nextView) => {
+      setView(nextView);
+      setTransportError(null);
+    });
+    const unsubscribeErrors = client.subscribeErrors(setTransportError);
     client.connect();
     return () => {
       unsubscribe();
+      unsubscribeErrors();
       client.disconnect();
     };
   }, [client]);
@@ -161,6 +167,9 @@ export function App({ client }: AppProps) {
           <DecisionReview view={view} />
           <WorldMap view={view} onSelect={setSelectedId} />
           {commandError ? <div className="command-error" role="alert">{commandError}</div> : null}
+          {transportError ? (
+            <div className="command-error" role="alert">世界视图协议错误：{transportError}</div>
+          ) : null}
         </div>
       }
       inspector={<AgentInspector view={view} selectedId={selectedId} />}

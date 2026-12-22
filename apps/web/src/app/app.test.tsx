@@ -2,7 +2,7 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -130,6 +130,7 @@ function persistenceFailureView(): WorldView {
 class FakeWorldClient implements WorldClientPort {
   readonly sentCommands: WorldCommand[] = [];
   readonly #view: WorldView;
+  #errorListener: ((message: string) => void) | null = null;
 
   constructor(initialView: WorldView) {
     this.#view = initialView;
@@ -138,6 +139,17 @@ class FakeWorldClient implements WorldClientPort {
   subscribe(listener: (view: WorldView) => void): () => void {
     listener(this.#view);
     return () => undefined;
+  }
+
+  subscribeErrors(listener: (message: string) => void): () => void {
+    this.#errorListener = listener;
+    return () => {
+      this.#errorListener = null;
+    };
+  }
+
+  emitError(message: string): void {
+    this.#errorListener?.(message);
   }
 
   async send(command: WorldCommand): Promise<void> {
@@ -264,6 +276,15 @@ describe("director workbench", () => {
     expect(within(failure).getByText("模型")).toBeVisible();
     expect(within(failure).getByText("request-alice")).toBeVisible();
     expect(within(failure).getByText("模型暂时不可用")).toBeVisible();
+  });
+
+  it("surfaces a transport protocol mismatch instead of showing a stale world silently", () => {
+    const client = new FakeWorldClient(view("THINKING", "pending"));
+    render(<App client={client} />);
+
+    act(() => client.emitError("世界视图协议不匹配"));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("世界视图协议不匹配");
   });
 
   it("offers an explicit retry command for a recoverable persistence failure", async () => {
