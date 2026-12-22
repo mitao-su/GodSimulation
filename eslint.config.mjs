@@ -15,7 +15,8 @@ export default tseslint.config(
       "private/**",
       "test-results/**",
       "workspace/**",
-      "yule/**",
+      "yule/**/*.html",
+      "yule/**/README.md",
     ],
   },
   {
@@ -29,6 +30,15 @@ export default tseslint.config(
         clearTimeout: "readonly",
         process: "readonly",
         setTimeout: "readonly",
+      },
+    },
+  },
+  {
+    files: ["yule/**/*.{js,mjs,cjs}"],
+    languageOptions: {
+      globals: {
+        console: "readonly",
+        process: "readonly",
       },
     },
   },
