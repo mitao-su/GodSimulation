@@ -2,7 +2,7 @@ import { createServer } from "node:net";
 
 import { describe, expect, it } from "vitest";
 
-import { allocateFreePort } from "../e2e/test-app";
+import { allocateFreePort, retryOnPortCollision } from "../e2e/test-app";
 
 async function occupy(port: number): Promise<() => Promise<void>> {
   const server = createServer();
@@ -39,5 +39,51 @@ describe("e2e test app port allocation", () => {
       for (const release of releases) await release();
       await releaseOccupied();
     }
+  });
+});
+
+describe("e2e port collision retry", () => {
+  it("retries once with a fresh port when the child loses the bind race", async () => {
+    const ports = [5_001, 5_002];
+    const usedPorts: number[] = [];
+    const result = await retryOnPortCollision(
+      async (port) => {
+        usedPorts.push(port);
+        if (usedPorts.length === 1) throw new Error("listen EADDRINUSE: address already in use");
+        return `http://127.0.0.1:${port}`;
+      },
+      async () => ports.shift() ?? 0,
+    );
+
+    expect(usedPorts).toEqual([5_001, 5_002]);
+    expect(result).toBe("http://127.0.0.1:5002");
+  });
+
+  it("does not retry unrelated startup failures", async () => {
+    let attempts = 0;
+    await expect(
+      retryOnPortCollision(
+        async () => {
+          attempts += 1;
+          throw new Error("Unsupported test scenario");
+        },
+        async () => 5_003,
+      ),
+    ).rejects.toThrow(/Unsupported test scenario/);
+    expect(attempts).toBe(1);
+  });
+
+  it("surfaces the error when the retry also hits a port collision", async () => {
+    let attempts = 0;
+    await expect(
+      retryOnPortCollision(
+        async () => {
+          attempts += 1;
+          throw new Error("listen EADDRINUSE: address already in use");
+        },
+        async () => 5_004 + attempts,
+      ),
+    ).rejects.toThrow(/EADDRINUSE/);
+    expect(attempts).toBe(2);
   });
 });
