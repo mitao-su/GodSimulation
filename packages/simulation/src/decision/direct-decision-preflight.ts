@@ -1,3 +1,4 @@
+import { compareStableIds } from "@god-sim/protocol";
 import type {
   AgentId,
   DirectTaskDecision,
@@ -32,7 +33,7 @@ function canonicalJson(value: unknown): unknown {
   if (typeof value !== "object" || value === null) return value;
   return Object.fromEntries(
     Object.entries(value as Record<string, unknown>)
-      .sort(([left], [right]) => left.localeCompare(right))
+      .sort(([left], [right]) => compareStableIds(left, right))
       .map(([key, entry]) => [key, canonicalJson(entry)]),
   );
 }

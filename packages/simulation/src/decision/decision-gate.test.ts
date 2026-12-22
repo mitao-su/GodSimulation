@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { AgentIdSchema, compareStableIds } from "@god-sim/protocol";
 import type {
   DirectTaskDecision,
   ModelDecisionResult,
@@ -23,6 +24,34 @@ const aliceWaitRequest = {
 };
 
 describe("decision gate", () => {
+  it("orders decision requests by code-unit ID order regardless of ICU collation", () => {
+    const base = simulationTestWorld();
+    const [agent] = [...base.agents.values()];
+    if (!agent) throw new Error("Fixture must provide an agent");
+    const ids = ["alice", "Alice", "a.b", "a_b"] as const;
+    const world = {
+      ...base,
+      agents: new Map(
+        ids.map((id) => [
+          AgentIdSchema.parse(id),
+          { ...agent, id: AgentIdSchema.parse(id) },
+        ]),
+      ),
+    };
+    const specs = [...ids].reverse().map((agentId) => ({
+      agentId: AgentIdSchema.parse(agentId),
+      reason: { code: "initial_goal", summary: "Choose a first task" },
+    }));
+
+    const transition = requestDecisions(world, specs);
+    expect(transition.promptInputs.map((input) => input.agentId)).toEqual(
+      [...ids].sort(compareStableIds),
+    );
+    expect([...ids].sort(compareStableIds)).not.toEqual(
+      [...ids].sort((left, right) => left.localeCompare(right)),
+    );
+  });
+
   it("creates production requests without dynamic task options", () => {
     const transition = requestDecisions(simulationTestWorld(), [
       {
