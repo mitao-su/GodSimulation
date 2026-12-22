@@ -17,7 +17,7 @@ node yule/manager.mjs beat '♣4' -- '♣5'
 node yule/manager.mjs replay 'landlord:♣4' 'farmerA:pass' 'farmerB:♣5' 'landlord:♣7' 'farmerA:♣8'
 ```
 
-`replay` 用事件序列驱动完整牌局：逐手校验轮次、手牌归属、牌型、压牌、连续两手 pass 清桌面、先出完判胜负，末尾输出各手剩余与轮次。事件格式 `座位:牌,牌` 或 `座位:pass`，座位取 `landlord` / `farmerA` / `farmerB`（对应可玩页 `NAMES`）。种子 + 事件序列即可重放同一局，不落盘、不写状态文件。
+`replay` 用事件序列驱动完整牌局：逐手校验轮次、手牌归属、牌型、压牌、连续两手 pass 清桌面、先出完判胜负，末尾输出各手剩余与轮次。事件格式 `座位:牌,牌` 或 `座位:pass`，支持可玩页 `NAMES` 的数字索引（`0`=drifter(地主)、`1`=ideator、`2`=nightowl）与 `landlord` / `farmerA` / `farmerB` 名字写法，多个事件可用空格或 `|` 分隔。种子 + 事件序列即可重放同一局，不落盘、不写状态文件。
 
 ## 已收敛的事件序列
 
