@@ -34,6 +34,7 @@ export * from "./queries/world-query";
 export * from "./rules/simulation-rules";
 export * from "./view-models/world-view";
 export * from "./perception/perception-contract";
+export * from "./perception/relative-direction";
 export * from "./perception/sound-contract";
 export * from "./world/coordinate";
 export * from "./world/l2-snapshot";

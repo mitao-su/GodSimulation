@@ -155,6 +155,17 @@ describe("collectTrajectoryObservations", () => {
     expect(JSON.stringify(observations)).not.toContain('"x":');
   });
 
+  it("keeps distinct category/entity pairs whose concatenated keys would collide", () => {
+    const observations = collectTrajectoryObservations(trajectory, () => [
+      observation("a:b", "c"),
+      observation("a", "b:c"),
+    ]);
+    expect(observations.map(({ category, entityId }) => [category, entityId])).toEqual([
+      ["a", "b:c"],
+      ["a:b", "c"],
+    ]);
+  });
+
   it("does not assume one cell per tick", () => {
     const jump = MovementTrajectorySchema.parse({
       points: [
