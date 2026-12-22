@@ -34,6 +34,26 @@ export async function allocateFreePort(): Promise<number> {
   });
 }
 
+export function isPortCollision(error: unknown): boolean {
+  return error instanceof Error && error.message.includes("EADDRINUSE");
+}
+
+/** 分配端口到子进程 bind 之间有 TOCTOU 窗口，被别的 e2e 抢占时只重试一次。 */
+export async function retryOnPortCollision<T>(
+  attempt: (port: number) => Promise<T>,
+  allocate: () => Promise<number> = allocateFreePort,
+): Promise<T> {
+  for (let retries = 0; ; retries += 1) {
+    const port = await allocate();
+    try {
+      return await attempt(port);
+    } catch (error) {
+      if (retries === 0 && isPortCollision(error)) continue;
+      throw error;
+    }
+  }
+}
+
 function outputTail(child: ChildProcessWithoutNullStreams): () => string {
   let output = "";
   const append = (chunk: Buffer): void => {
@@ -80,39 +100,46 @@ async function waitForExit(child: ChildProcessWithoutNullStreams): Promise<void>
 }
 
 export async function launchTestApp(scenario: TestScenario): Promise<RunningTestApp> {
-  const port = await allocateFreePort();
-  const child = spawn(
-    process.execPath,
-    [
-      "--import",
-      "tsx",
-      "scripts/start-test-app.mjs",
-      "--scenario",
-      scenario,
-      "--port",
-      String(port),
-    ],
-    {
-      cwd: projectRoot,
-      env: { ...process.env, GOD_SIM_DECISION_PROVIDER: "fixed" },
-      stdio: "pipe",
-      windowsHide: true,
-    },
-  );
-  const readOutput = outputTail(child);
-  const url = `http://127.0.0.1:${port}`;
-  await waitForReady(child, url, readOutput);
-  let stopped = false;
-  return {
-    url,
-    async stop(): Promise<void> {
-      if (stopped) return;
-      stopped = true;
-      child.stdin.end("shutdown\n");
+  return retryOnPortCollision(async (port) => {
+    const child = spawn(
+      process.execPath,
+      [
+        "--import",
+        "tsx",
+        "scripts/start-test-app.mjs",
+        "--scenario",
+        scenario,
+        "--port",
+        String(port),
+      ],
+      {
+        cwd: projectRoot,
+        env: { ...process.env, GOD_SIM_DECISION_PROVIDER: "fixed" },
+        stdio: "pipe",
+        windowsHide: true,
+      },
+    );
+    const readOutput = outputTail(child);
+    const url = `http://127.0.0.1:${port}`;
+    try {
+      await waitForReady(child, url, readOutput);
+    } catch (error) {
+      child.kill();
       await waitForExit(child);
-      if (child.exitCode !== 0 && child.exitCode !== null) {
-        throw new Error(`Test app stopped with code ${child.exitCode}:\n${readOutput()}`);
-      }
-    },
-  };
+      throw error;
+    }
+    let stopped = false;
+    return {
+      url,
+      async stop(): Promise<void> {
+        if (stopped) return;
+        stopped = true;
+        child.stdin.end("shutdown\n");
+        await waitForExit(child);
+        if (child.exitCode !== 0 && child.exitCode !== null) {
+          throw new Error(`Test app stopped with code ${child.exitCode}:\n${readOutput()}`);
+        }
+      },
+    };
+  });
 }
