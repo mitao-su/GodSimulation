@@ -38,6 +38,8 @@ export * from "./perception/agent-knowledge";
 export * from "./perception/audition/sound-propagation";
 export * from "./perception/observable-state";
 export * from "./perception/perception-recorder";
+export * from "./perception/vision/direction-projection";
+export * from "./perception/vision/vision-projection";
 export * from "./perception/visibility-system";
 export * from "./world/deterministic-random";
 export * from "./world/entity-store";
