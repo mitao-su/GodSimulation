@@ -167,9 +167,13 @@ export function App({ client }: AppProps) {
           <DecisionReview view={view} />
           <WorldMap view={view} onSelect={setSelectedId} />
           {transportError ? <div className="stale-badge" role="status">视图可能已过期</div> : null}
-          {commandError ? <div className="command-error" role="alert">{commandError}</div> : null}
-          {transportError ? (
-            <div className="command-error" role="alert">世界视图协议错误：{transportError}</div>
+          {commandError || transportError ? (
+            <div className="world-stage__errors">
+              {commandError ? <div className="command-error" role="alert">{commandError}</div> : null}
+              {transportError ? (
+                <div className="command-error" role="alert">世界视图协议错误：{transportError}</div>
+              ) : null}
+            </div>
           ) : null}
         </div>
       }
