@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { ItemDefinitionIdSchema } from "@god-sim/protocol";
 
-import { assertItemDefinition } from "./item-definition";
+import { assertItemDefinition, parseItemDefinitionDeclaration } from "./item-definition";
 
 describe("item definition skeleton", () => {
   it("requires a style anchor for clothing and validates integer capacity", () => {
@@ -71,5 +71,47 @@ describe("item definition skeleton", () => {
       initialState: () => ({}),
     } as never;
     expect(() => assertItemDefinition(definition)).toThrow();
+  });
+
+  it("loads a strict declarative definition and rejects fractional capacity", () => {
+    const declaration = {
+      id: "item.apple",
+      version: "1",
+      displayName: "Apple",
+      kind: "generic",
+      tags: ["food"],
+      capabilities: ["edible"],
+      capacityUnits: 1,
+      collision: "passable",
+    };
+    expect(parseItemDefinitionDeclaration(declaration)).toEqual(declaration);
+    expect(() => parseItemDefinitionDeclaration({ ...declaration, capacityUnits: 0.5 })).toThrow();
+    expect(() => parseItemDefinitionDeclaration({ ...declaration, extra: true })).toThrow();
+  });
+
+  it("requires a style anchor for clothing declarations and refuses it on generic ones", () => {
+    const anchor = {
+      schemaVersion: 1,
+      description: "blue cotton shirt",
+      bodyRegions: ["upper_body"],
+    };
+    const clothing = {
+      id: "clothing.shirt",
+      version: "1",
+      displayName: "Shirt",
+      kind: "clothing",
+      tags: ["clothing"],
+      capabilities: ["wearable"],
+      capacityUnits: 1,
+      collision: "passable",
+      clothing: anchor,
+    };
+    expect(parseItemDefinitionDeclaration(clothing)).toEqual(clothing);
+    expect(() => parseItemDefinitionDeclaration({ ...clothing, clothing: undefined })).toThrow(
+      /style anchor/,
+    );
+    expect(() =>
+      parseItemDefinitionDeclaration({ ...clothing, kind: "generic", clothing: anchor }),
+    ).toThrow(/cannot declare/);
   });
 });
