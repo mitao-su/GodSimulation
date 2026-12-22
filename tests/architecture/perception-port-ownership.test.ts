@@ -24,19 +24,44 @@ function read(relativePath: string): string {
   return readFileSync(join(repositoryRoot, relativePath), "utf8");
 }
 
+/** 只匹配导出的接口声明，不把 W2-B 的实现方法当成第二份端口契约。 */
+export function projectionPortNames(sourceText: string): readonly string[] {
+  return [...sourceText.matchAll(/export interface\s+(\w+)\s*\{([^}]*)\}/gu)]
+    .filter(([, , body]) => body?.includes("projectNow(agentId"))
+    .map(([, name]) => name!);
+}
+
 const productionSources = sourceRoots.flatMap((root) => sourceFiles(join(repositoryRoot, root)));
 
 describe("perception projection port ownership", () => {
-  it("keeps the projection port solely in the protocol package", () => {
-    const declarations = productionSources.filter((path) =>
-      readFileSync(path, "utf8").includes("projectNow(agentId"),
+  it("keeps the projection port declaration solely in the protocol package", () => {
+    const declarations = productionSources.flatMap((path) =>
+      projectionPortNames(readFileSync(path, "utf8")).map((name) => ({
+        path: path.slice(repositoryRoot.length + 1).replaceAll("\\", "/"),
+        name,
+      })),
     );
-    expect(declarations.map((path) => path.slice(repositoryRoot.length + 1).replaceAll("\\", "/"))).toEqual(
-      ["packages/protocol/src/perception/perception-contract.ts"],
-    );
-    expect(read("packages/protocol/src/perception/perception-contract.ts")).toContain(
-      "export interface PerceptionProjectionPort",
-    );
+    expect(declarations).toEqual([
+      {
+        path: "packages/protocol/src/perception/perception-contract.ts",
+        name: "PerceptionProjectionPort",
+      },
+    ]);
+  });
+
+  it("does not flag a legitimate implementation of the port", () => {
+    expect(
+      projectionPortNames(`
+        export class VisionProjection implements PerceptionProjectionPort {
+          projectNow(agentId: AgentId): PerceptionNow { return { visibleEntities: [] }; }
+        }
+      `),
+    ).toEqual([]);
+    expect(
+      projectionPortNames(
+        "export interface PerceptionProjectionPort { projectNow(agentId: AgentId): PerceptionNow; }",
+      ),
+    ).toEqual(["PerceptionProjectionPort"]);
   });
 
   it("does not re-export a second perception port from simulation", () => {
