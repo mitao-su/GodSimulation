@@ -107,8 +107,10 @@ function printDeal() {
 }
 
 // 完整牌局：事件序列驱动、不落盘；种子 + 事件序列即可重放同一局。
+// SEATS 顺序与可玩页 NAMES 一致：0=drifter(地主)、1=ideator、2=nightowl。
 const SEATS = ["landlord", "farmerA", "farmerB"];
 const SEAT_NAMES = { landlord: "地主", farmerA: "农民 A", farmerB: "农民 B" };
+const seatOf = (raw) => (/^[0-2]$/u.test(raw) ? SEATS[Number(raw)] : raw);
 
 function initialState() {
   const dealt = deal();
@@ -127,9 +129,10 @@ function initialState() {
 function applyEvent(state, raw) {
   if (state.winner) return { ...state, error: "牌局已结束" };
   const [seatPart, cardsPart = ""] = raw.split(":");
-  const seat = seatPart.trim();
+  const seat = seatOf(seatPart.trim());
   if (!SEATS.includes(seat)) return { ...state, error: `未知座位 ${seat}` };
-  if (SEATS[state.turn] !== seat) return { ...state, error: `轮到 ${SEATS[state.turn]}，不是 ${seat}` };
+  // 桌面有牌时任意座位可压（娱乐局抢压口径）；新回合首出才校验轮次。
+  if (!state.last && SEATS[state.turn] !== seat) return { ...state, error: `该 ${SEATS[state.turn]} 首出，不是 ${seat}` };
   const nextTurn = (state.turn + 1) % 3;
   const events = [...state.events, raw];
   if (cardsPart.trim() === "pass") {
@@ -183,8 +186,9 @@ if (command === "deal") {
     console.log(canBeat(next, last) ? "能压过" : "压不过");
   }
 } else if (command === "replay") {
+  const events = rest.flatMap((item) => item.split("|")).map((item) => item.trim()).filter((item) => item.length > 0);
   let state = initialState();
-  for (const event of rest) {
+  for (const event of events) {
     const next = applyEvent(state, event);
     console.log(`${next.error ? "✗" : "✓"} ${event}${next.error ? ` — ${next.error}` : ""}`);
     state = next;
@@ -192,5 +196,5 @@ if (command === "deal") {
   }
   printState(state);
 } else {
-  console.log("用法: node manager.mjs deal | beat <上一手...> -- <这一手...> | replay landlord:♣4 farmerA:pass ...");
+  console.log("用法: node manager.mjs deal | beat <上一手...> -- <这一手...> | replay '0:♣4|2:♣5|0:♣7|1:♣8'");
 }
