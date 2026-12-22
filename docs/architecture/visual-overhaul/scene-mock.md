@@ -4,6 +4,17 @@
 >
 > 结论先行：**勉强（Borderline）**——靠手工分帧、分层拼墙、脚本补阴影/成光，能做出「单间演示房」级别的画面；但素材本身缺墙体系统、门窗状态、灯光层、多格地毯、冰箱/淋浴等生活模拟刚需，撑不起多房间公寓与交互状态。详见 §5–§7。
 
+## 现状校准（2026-12-22，只标差异与现行出处，不改写下文历史结论）
+
+> 本文是 2026-10-23 的手工 mock 快照，结论绑定旧三张图集与 48×48 角色帧。本节只记录与现行代码、在途美术重做的差异；`#23` 指尚未合入的 PR #23（现代像素美术重做）。
+
+| 本文结论 | 现状 | 现行出处 |
+| --- | --- | --- |
+| §1.2 角色 `anchor(0.5, 1)` 令脚底浮空 7px，建议改 `y = 40/48` | 现行 `work` 的 `animation-manifest.json` 仍是 `{"x":0.5,"y":1}`，结论成立；PR #23 换 144×168 角色帧并按脚底行排序，帧规格与锚点前提整体变化 | `plugins/starter-agents/assets/animation-manifest.json`；现行 `apps/web/src/features/world-map/pixi-world-renderer.ts:257-263` 的 `#place`；PR #23 分支同文件与 `modern-pixel-apartment.md` |
+| §5「勉强」、§6 B「彻底缺失」 | §6 B 的墙体拼接系统、门开/关状态帧、厨房/卫浴设备、多格地毯、接触阴影由 PR #23 的现代像素图集与布局覆盖；角色坐/躺/使用家具姿势、昼夜灯光层、楼梯/多层公寓至今无实现，仍成立 | PR #23 分支 `plugins/home-objects/assets/asset-manifest.json`、`content/worlds/starter-home/world.json`；现行 `render-projection.ts` 仍只有 idle/walk/interact 三组动画 |
+| §7「若换素材库」的 Top 5 | 决策前提已变：不采购外部素材库，改用项目指定生图 API 生成的 `modern-pixel` 图集入库；清单保留作历史选型依据 | PR #23 描述与其在途修订的 `THIRD_PARTY_NOTICES.md` |
+| §8 对比图「左 = 现状」 | 该复现严格按旧 `world.json` + 旧 `asset-manifest.json` 逐格复现；PR #23 合入后不再是现状 | `docs/architecture/visual-overhaul/images/scene-mock-compare.png`；`AGENTS.md` §6「行为契约的唯一出处」 |
+
 ## 产出
 
 | 文件 | 内容 |
