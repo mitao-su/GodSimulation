@@ -1,6 +1,11 @@
 import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
 
-import { AgentIdSchema, EventIdSchema, WorldIdSchema } from "@god-sim/protocol";
+import {
+  AgentIdSchema,
+  compareStableIds,
+  EventIdSchema,
+  WorldIdSchema,
+} from "@god-sim/protocol";
 import {
   ArchiveMemoryIndexLockConflictError,
   ArchiveMemoryVectorIndexNotReadyError,
@@ -49,9 +54,6 @@ const STABLE_STORAGE_ID = /^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/;
 const MAX_STABLE_STORAGE_ID_LENGTH = 128;
 const IMPORTANCE_LEVELS = new Set(["critical", "high", "normal", "low"]);
 
-function compareStableIds(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
-}
 
 function assertStableStorageId(value: string, name: string): void {
   if (

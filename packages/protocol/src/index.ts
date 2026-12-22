@@ -25,6 +25,7 @@ export * from "./execution/host-operation-contract";
 export * from "./execution/operation-arbitration-failure";
 export * from "./execution/task-contract";
 export * from "./identity/ids";
+export * from "./identity/stable-id-order";
 export * from "./items/item-appearance";
 export * from "./ipc/host-worker-message";
 export * from "./json/json-value";
