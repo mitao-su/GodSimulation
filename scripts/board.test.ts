@@ -222,11 +222,12 @@ describe("board tool add", () => {
   it("escapes LIKE wildcards and validates archive search boundaries", async () => {
     const directory = makeTemporaryDirectory();
     const boardPath = join(directory, BOARD_FILENAME);
-    // maxEntries: 1 让前两条进入归档，第三条留在队列里。
+    // maxEntries: 1 让前三条进入归档，最后一条留在队列里；归档中含一条不含下划线的留言。
     for (const message of [
       "alice：100%_done\\path",
       "alice：100X_done",
       "alice：plain entry",
+      "alice：final entry",
     ]) {
       await appendMessage(message, { boardPath, cwd: directory, maxEntries: 1 });
     }
@@ -235,6 +236,7 @@ describe("board tool add", () => {
       total: 1,
       matches: [{ entry: "alice：100%_done\\path", reason: "add-cap" }],
     });
+    expect((await searchBoardArchive("plain", { boardPath })).total).toBe(1);
     expect((await searchBoardArchive("_", { boardPath })).total).toBe(2);
     expect((await searchBoardArchive("\\", { boardPath })).total).toBe(1);
     expect((await searchBoardArchive("100%_done", { boardPath })).total).toBe(1);
