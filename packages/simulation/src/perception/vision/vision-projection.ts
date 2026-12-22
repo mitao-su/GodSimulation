@@ -96,6 +96,14 @@ export function projectVisualEntities(input: VisionProjectionInput): ContinuousV
       });
     }
   }
+  visibleEntities.sort(
+    (left, right) =>
+      compareStableIds(left.kind, right.kind) ||
+      compareStableIds(
+        left.kind === "agent" ? left.agent.agentId : left.object.entityId,
+        right.kind === "agent" ? right.agent.agentId : right.object.entityId,
+      ),
+  );
   return ContinuousVisualStateSchema.parse({ visibleEntities });
 }
 

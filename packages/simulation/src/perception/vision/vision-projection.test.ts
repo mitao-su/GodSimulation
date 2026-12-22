@@ -111,6 +111,26 @@ describe("projectVisualEntities", () => {
     expect(state.visibleEntities).toEqual([]);
   });
 
+  it("orders visual entities stably regardless of upstream enumeration order", () => {
+    const stove = { ...objectAt({ x: 3, y: 2 }), entityId: EntityIdSchema.parse("stove-1") };
+    const fridge = { ...objectAt({ x: 2, y: 1 }, "appliance"), entityId: EntityIdSchema.parse("fridge-1") };
+    const input = {
+      observerPosition: origin,
+      observerFacing: "north" as const,
+      radius: 1,
+      visibleCells: cells(origin, { x: 2, y: 1 }, { x: 3, y: 2 }),
+      entities: [stove, agentAt({ x: 2, y: 1 }), fridge],
+    };
+    const first = projectVisualEntities(input);
+    const reversed = projectVisualEntities({ ...input, entities: [...input.entities].reverse() });
+    expect(reversed).toEqual(first);
+    expect(
+      first.visibleEntities.map((entity) =>
+        entity.kind === "agent" ? entity.agent.agentId : entity.object.entityId,
+      ),
+    ).toEqual(["alice", "fridge-1", "stove-1"]);
+  });
+
   it("keeps the observer's own cell as immediate distance", () => {
     const state = projectVisualEntities({
       observerPosition: origin,
