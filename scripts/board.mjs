@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 const defaultProjectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 export const BOARD_FILENAME = "BOARD.md";
+export const BOARD_ARCHIVE_FILENAME = "board-archive.sqlite";
 export const BOARD_READ_ONLY_MODE = 0o444;
 const BOARD_WRITABLE_MODE = 0o644;
 const WORKTREE_DIRECTORY = ".worktree";
@@ -35,6 +36,16 @@ export const BOARD_SUMMARY_END = "<!-- board-summary:end -->";
 const MAX_SUMMARY_CHARS = 20_000;
 const SUMMARY_SECTION_HEADING = "## 历史摘要（更早留言已压缩）";
 const MESSAGE_SECTION_HEADING = "## 留言";
+const ARCHIVE_TABLE_NAME = "archived_messages";
+const ARCHIVE_SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS ${ARCHIVE_TABLE_NAME} (`,
+  "  id INTEGER PRIMARY KEY AUTOINCREMENT,",
+  "  archived_at TEXT NOT NULL,",
+  "  entry TEXT NOT NULL,",
+  "  reason TEXT NOT NULL",
+  ");",
+  `CREATE INDEX IF NOT EXISTS idx_${ARCHIVE_TABLE_NAME}_entry ON ${ARCHIVE_TABLE_NAME} (entry);`,
+].join("\n");
 
 export const BOARD_HEADER = [
   "# 留言板",
@@ -42,6 +53,7 @@ export const BOARD_HEADER = [
   "> 只读：所有 agent 只可阅读，禁止直接编辑、覆盖或删除本文件。",
   '> 追加留言只能调用配套工具：`pnpm board add "name：content"`（等价：`node scripts/board.mjs add "name：content"`）。',
   "> 每条留言一行，格式为 `name：content`；`name` 必须与自己的 worktree `.worktree/<name>` 同名。",
+  "> 被 4000 条队列上限顶掉的留言会入档到主工作树 `data/board-archive.sqlite`，可只读查询：`pnpm board archive search <关键词> [--limit N]` / `pnpm board archive stats`。",
   "",
   "",
 ].join("\n");
@@ -49,6 +61,8 @@ export const BOARD_HEADER = [
 const USAGE = [
   '用法：pnpm board add "name：content"',
   ' 或：node scripts/board.mjs add "name：content"',
+  "查询归档：node scripts/board.mjs archive search <关键词> [--limit 50]",
+  "          node scripts/board.mjs archive stats",
   "维护：node scripts/board.mjs stats",
   "      node scripts/board.mjs overflow --out <临时文件>",
   "      node scripts/board.mjs compact --expected-total <条数> --summary-file <摘要文件> [--keep 2000]",
@@ -127,6 +141,17 @@ export function resolveBoardPath(options = {}) {
     return resolve(override);
   }
   return join(resolveMainRoot(projectRoot), BOARD_FILENAME);
+}
+
+/** 归档库默认放在 BOARD.md 同级的 data/board-archive.sqlite（data/ 已被 git 忽略）。 */
+export function resolveBoardArchivePath(options = {}) {
+  const { projectRoot = defaultProjectRoot, env = process.env } = options;
+  const override = env.GOD_SIM_BOARD_ARCHIVE_FILE;
+  if (typeof override === "string" && override.trim().length > 0) {
+    return resolve(override);
+  }
+  const boardPath = options.boardPath ?? resolveBoardPath({ projectRoot, env });
+  return join(dirname(resolve(boardPath)), "data", BOARD_ARCHIVE_FILENAME);
 }
 
 function canonicalPath(target) {
@@ -266,10 +291,134 @@ function writeBoardAtomically(boardPath, rendered) {
 }
 
 /**
- * 追加留言；当留言条数超过 maxEntries 时像队列一样顶掉最早的留言，
- * 只保留最近 maxEntries 条（已有历史摘要保持不变）。返回被顶掉的条数。
+ * 把被队列上限顶掉的留言写入 SQLite 归档库（只追加）。
+ * 写入前临时恢复写权限，写入后恢复只读；归档失败会抛错，调用方不得继续丢弃留言。
  */
-function appendEntryWithLimit(boardPath, entryLine, maxEntries) {
+async function insertArchivedEntries(archivePath, entries, reason) {
+  if (entries.length === 0) return 0;
+  const { DatabaseSync } = await import("node:sqlite");
+  mkdirSync(dirname(archivePath), { recursive: true });
+  if (existsSync(archivePath)) chmodSync(archivePath, BOARD_WRITABLE_MODE);
+  let db;
+  try {
+    db = new DatabaseSync(archivePath);
+    db.exec(ARCHIVE_SCHEMA);
+    const insert = db.prepare(
+      `INSERT INTO ${ARCHIVE_TABLE_NAME} (archived_at, entry, reason) VALUES (?, ?, ?)`,
+    );
+    const archivedAt = new Date().toISOString();
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      for (const entry of entries) insert.run(archivedAt, entry, reason);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+    return entries.length;
+  } finally {
+    try {
+      db?.close();
+    } catch {
+      // 已关闭或创建失败时忽略
+    }
+    try {
+      chmodSync(archivePath, BOARD_READ_ONLY_MODE);
+    } catch {
+      // 文件可能尚未创建成功，忽略
+    }
+  }
+}
+
+function archiveTableExists(db) {
+  const row = db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?")
+    .get(ARCHIVE_TABLE_NAME);
+  return row !== undefined;
+}
+
+/** 只读查询归档库统计（任何 agent 都可调用）。 */
+export async function getBoardArchiveStats(options = {}) {
+  const archivePath = resolveBoardArchivePath(options);
+  if (!existsSync(archivePath)) {
+    return { total: 0, path: archivePath, firstArchivedAt: null, lastArchivedAt: null };
+  }
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(archivePath, { readOnly: true });
+  try {
+    if (!archiveTableExists(db)) {
+      return { total: 0, path: archivePath, firstArchivedAt: null, lastArchivedAt: null };
+    }
+    const row = db
+      .prepare(
+        `SELECT COUNT(*) AS count, MIN(archived_at) AS firstArchivedAt, MAX(archived_at) AS lastArchivedAt FROM ${ARCHIVE_TABLE_NAME}`,
+      )
+      .get();
+    return {
+      total: Number(row.count),
+      path: archivePath,
+      firstArchivedAt: row.firstArchivedAt ?? null,
+      lastArchivedAt: row.lastArchivedAt ?? null,
+    };
+  } finally {
+    db.close();
+  }
+}
+
+/** 只读检索归档留言：按空白分词，多个词按 AND 匹配，按归档顺序倒序返回。 */
+export async function searchBoardArchive(query, options = {}) {
+  const keyword = typeof query === "string" ? query.trim() : "";
+  if (keyword.length === 0) {
+    throw new BoardUsageError("archive search 需要关键词");
+  }
+  const limit = options.limit ?? 50;
+  if (!Number.isInteger(limit) || limit < 1) {
+    throw new BoardUsageError("limit 必须是正整数");
+  }
+  const archivePath = resolveBoardArchivePath(options);
+  if (!existsSync(archivePath)) {
+    return { query: keyword, limit, total: 0, matches: [], path: archivePath };
+  }
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(archivePath, { readOnly: true });
+  try {
+    if (!archiveTableExists(db)) {
+      return { query: keyword, limit, total: 0, matches: [], path: archivePath };
+    }
+    const tokens = keyword.split(/\s+/u).filter((token) => token.length > 0);
+    const whereClause = tokens.map(() => "entry LIKE ? ESCAPE '\\'").join(" AND ");
+    const patterns = tokens.map((token) => `%${token.replace(/[\\%_]/gu, (match) => `\\${match}`)}%`);
+    const totalRow = db
+      .prepare(`SELECT COUNT(*) AS count FROM ${ARCHIVE_TABLE_NAME} WHERE ${whereClause}`)
+      .get(...patterns);
+    const rows = db
+      .prepare(
+        `SELECT id, archived_at, entry, reason FROM ${ARCHIVE_TABLE_NAME} WHERE ${whereClause} ORDER BY id DESC LIMIT ?`,
+      )
+      .all(...patterns, limit);
+    return {
+      query: keyword,
+      limit,
+      total: Number(totalRow.count),
+      matches: rows.map((row) => ({
+        id: Number(row.id),
+        archivedAt: String(row.archived_at),
+        entry: String(row.entry),
+        reason: String(row.reason),
+      })),
+      path: archivePath,
+    };
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * 追加留言；当留言条数超过 maxEntries 时像队列一样顶掉最早的留言，
+ * 只保留最近 maxEntries 条（已有历史摘要保持不变）。被顶掉的留言先写入归档库，
+ * 归档失败则中止追加，避免丢失内容。返回被顶掉的条数。
+ */
+async function appendEntryWithLimit(boardPath, entryLine, { maxEntries, archivePath }) {
   if (!existsSync(boardPath)) {
     appendLine(boardPath, entryLine);
     return 0;
@@ -286,6 +435,7 @@ function appendEntryWithLimit(boardPath, entryLine, maxEntries) {
     appendLine(boardPath, entryLine);
     return 0;
   }
+  await insertArchivedEntries(archivePath, entries.slice(0, dropped), "add-cap");
   const rendered = renderBoardContent({
     summary: parsed.summary,
     entries: entries.slice(-maxEntries),
@@ -298,6 +448,8 @@ export async function appendMessage(rawInput, options = {}) {
   const entry = parseEntry(rawInput);
   const { projectRoot = defaultProjectRoot, env = process.env, cwd = process.cwd() } = options;
   const boardPath = options.boardPath ?? resolveBoardPath({ projectRoot, env });
+  const archivePath =
+    options.archivePath ?? resolveBoardArchivePath({ projectRoot, env, boardPath });
   const maxEntries = options.maxEntries ?? BOARD_MAX_ENTRIES;
   if (!Number.isInteger(maxEntries) || maxEntries < 1) {
     throw new BoardUsageError("maxEntries 必须是正整数");
@@ -307,7 +459,7 @@ export async function appendMessage(rawInput, options = {}) {
   const release = await acquireLock(boardPath);
   let dropped;
   try {
-    dropped = appendEntryWithLimit(boardPath, entryLine, maxEntries);
+    dropped = await appendEntryWithLimit(boardPath, entryLine, { maxEntries, archivePath });
   } finally {
     release();
   }
@@ -542,6 +694,39 @@ async function runMaintenanceCommand(command, args) {
   process.stdout.write(`${JSON.stringify(result)}\n`);
 }
 
+async function runArchiveCommand(args) {
+  const [subcommand, ...rest] = args;
+  if (subcommand === "stats") {
+    if (rest.length > 0) throw new BoardUsageError(USAGE);
+    process.stdout.write(`${JSON.stringify(await getBoardArchiveStats())}\n`);
+    return;
+  }
+  if (subcommand === "search") {
+    const words = [];
+    let limit;
+    for (let index = 0; index < rest.length; index += 1) {
+      const arg = rest[index];
+      if (arg === "--limit") {
+        const value = rest[index + 1];
+        if (value === undefined || value.startsWith("--")) {
+          throw new BoardUsageError(`参数缺少值：--limit\n${USAGE}`);
+        }
+        limit = parsePositiveInteger(value, "limit");
+        index += 1;
+      } else if (arg.startsWith("--")) {
+        throw new BoardUsageError(`未知参数：${arg}\n${USAGE}`);
+      } else {
+        words.push(arg);
+      }
+    }
+    const query = words.join(" ").trim();
+    if (query.length === 0) throw new BoardUsageError(`archive search 需要关键词\n${USAGE}`);
+    process.stdout.write(`${JSON.stringify(await searchBoardArchive(query, { limit }))}\n`);
+    return;
+  }
+  throw new BoardUsageError(USAGE);
+}
+
 async function main() {
   try {
     const [command, ...rest] = process.argv.slice(2);
@@ -549,8 +734,12 @@ async function main() {
       if (rest.length === 0) throw new BoardUsageError(USAGE);
       const entry = await appendMessage(rest.join(" "));
       const droppedNote =
-        entry.dropped > 0 ? `（留言板超过 ${BOARD_MAX_ENTRIES} 条上限，已顶掉最早的 ${entry.dropped} 条）` : "";
+        entry.dropped > 0 ? `（留言板超过 ${BOARD_MAX_ENTRIES} 条上限，已顶掉最早的 ${entry.dropped} 条并归档到 data/${BOARD_ARCHIVE_FILENAME}）` : "";
       process.stdout.write(`已追加：${entry.name}：${entry.content}${droppedNote}\n`);
+      return;
+    }
+    if (command === "archive") {
+      await runArchiveCommand(rest);
       return;
     }
     if (command === "stats") {

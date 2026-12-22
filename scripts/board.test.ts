@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  BOARD_ARCHIVE_FILENAME,
   BOARD_FILENAME,
   BOARD_HEADER,
   BOARD_MAX_ENTRIES,
@@ -25,10 +26,12 @@ import {
   ensureBoard,
   exportBoardOverflow,
   formatEntry,
+  getBoardArchiveStats,
   getBoardStats,
   parseBoardContent,
   parseEntry,
   renderBoardContent,
+  searchBoardArchive,
 } from "./board.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -154,6 +157,44 @@ describe("board tool add", () => {
     });
     expect(statSync(boardPath).mode & 0o222).toBe(0);
     expect(() => directAppend(boardPath)).toThrow();
+
+    const archivePath = join(directory, "data", BOARD_ARCHIVE_FILENAME);
+    expect(await getBoardArchiveStats({ boardPath })).toMatchObject({ total: 2, path: archivePath });
+    expect(statSync(archivePath).mode & 0o222).toBe(0);
+    expect(await searchBoardArchive("msg-1", { boardPath })).toMatchObject({
+      query: "msg-1",
+      total: 1,
+      matches: [{ entry: "alice：msg-1", reason: "add-cap" }],
+    });
+    expect(await searchBoardArchive("msg-3", { boardPath })).toMatchObject({
+      total: 1,
+      matches: [{ entry: "alice：msg-3", reason: "add-cap" }],
+    });
+    expect((await searchBoardArchive("msg-2", { boardPath })).total).toBe(0);
+    expect((await searchBoardArchive("alice msg-1", { boardPath })).total).toBe(1);
+    expect((await searchBoardArchive("msg-1", { boardPath, limit: 1 })).matches).toHaveLength(1);
+  });
+
+  it("aborts the append without dropping entries when the archive database cannot be written", async () => {
+    const directory = makeTemporaryDirectory();
+    const boardPath = join(directory, BOARD_FILENAME);
+    for (const message of ["alice：msg-1", "alice：msg-2", "alice：msg-3"]) {
+      await appendMessage(message, { boardPath, cwd: directory, maxEntries: 3 });
+    }
+    const blockedArchive = join(directory, "blocked-archive.sqlite");
+    writeFileSync(blockedArchive, "not a sqlite database", "utf8");
+    const before = readFileSync(boardPath, "utf8");
+
+    await expect(
+      appendMessage("alice：msg-4", {
+        boardPath,
+        cwd: directory,
+        maxEntries: 3,
+        archivePath: blockedArchive,
+      }),
+    ).rejects.toThrow();
+    expect(readFileSync(boardPath, "utf8")).toBe(before);
+    expect(statSync(boardPath).mode & 0o222).toBe(0);
   });
 
   it("keeps at most BOARD_MAX_ENTRIES entries by default when appending", async () => {
@@ -173,6 +214,9 @@ describe("board tool add", () => {
     expect(parsed.entries[0]).toBe("alice：msg-2");
     expect(parsed.entries.at(-1)).toBe("bob：newest");
     expect(statSync(boardPath).mode & 0o222).toBe(0);
+    expect((await searchBoardArchive("msg-1", { boardPath })).matches[0]?.entry).toBe(
+      "alice：msg-1",
+    );
   });
 });
 
@@ -406,5 +450,29 @@ describe("board tool maintenance", () => {
     const finalStats = spawnSync(process.execPath, [boardScript, "stats"], cliOptions);
     expect(JSON.parse(finalStats.stdout)).toMatchObject({ total: 2, overflow: 0 });
     expect(statSync(boardPath).mode & 0o222).toBe(0);
+
+    const archiveStats = spawnSync(process.execPath, [boardScript, "archive", "stats"], cliOptions);
+    expect(archiveStats.status).toBe(0);
+    expect(JSON.parse(archiveStats.stdout)).toMatchObject({
+      total: 0,
+      path: join(directory, "data", BOARD_ARCHIVE_FILENAME),
+    });
+    const archiveSearch = spawnSync(
+      process.execPath,
+      [boardScript, "archive", "search", "hello"],
+      cliOptions,
+    );
+    expect(archiveSearch.status).toBe(0);
+    expect(JSON.parse(archiveSearch.stdout)).toMatchObject({
+      query: "hello",
+      total: 0,
+      matches: [],
+    });
+    const archiveMissingQuery = spawnSync(
+      process.execPath,
+      [boardScript, "archive", "search"],
+      cliOptions,
+    );
+    expect(archiveMissingQuery.status).toBe(1);
   });
 });
