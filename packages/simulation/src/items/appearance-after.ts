@@ -17,24 +17,32 @@ export interface AppearanceAfterRuntimeState {
   readonly pending: ReadonlyMap<OperationCallId, AppearanceAfter>;
 }
 
-function sameOptionalStrings(
-  left: readonly string[] | undefined,
-  right: readonly string[] | undefined,
-): boolean {
-  if (left === undefined || right === undefined) return left === right;
-  return left.length === right.length && left.every((value, index) => value === right[index]);
+/** 通用结构化深比较：键集并集递归，不受键插入顺序影响，也不复制 Schema 字段清单。 */
+function sameJsonValue(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+    return left.every((value, index) => sameJsonValue(value, right[index]));
+  }
+  if (typeof left !== "object" || left === null || typeof right !== "object" || right === null) {
+    return false;
+  }
+  const keys = new Set([
+    ...Object.keys(left as Record<string, unknown>),
+    ...Object.keys(right as Record<string, unknown>),
+  ]);
+  for (const key of keys) {
+    const leftValue = (left as Record<string, unknown>)[key];
+    const rightValue = (right as Record<string, unknown>)[key];
+    // 可选字段显式写 undefined 与字段缺失语义相同。
+    if (leftValue === undefined && rightValue === undefined) continue;
+    if (!sameJsonValue(leftValue, rightValue)) return false;
+  }
+  return true;
 }
 
-/** 按 BodyFactsSchema 的字段逐项比较，不受对象键插入顺序影响。 */
 function sameBodyFacts(left: BodyFacts, right: BodyFacts): boolean {
-  return (
-    left.schemaVersion === right.schemaVersion &&
-    left.hairColor === right.hairColor &&
-    left.baseHairstyle === right.baseHairstyle &&
-    left.build === right.build &&
-    sameOptionalStrings(left.bodyCharacteristics, right.bodyCharacteristics) &&
-    sameOptionalStrings(left.permanentMarks, right.permanentMarks)
-  );
+  return sameJsonValue(left, right);
 }
 
 export interface CommitAppearanceAfterOptions {
