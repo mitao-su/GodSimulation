@@ -93,7 +93,7 @@ describe("clothing transitions", () => {
 
   it("adjust_clothing changes only the instance arrangement state", () => {
     const before = runtime([instance(shirtId, "worn")], ["shirt-1"]);
-    const result = adjustClothing(before, shirtId, {
+    const result = adjustClothing(before, shirtId, alice, {
       schemaVersion: 1,
       arrangement: "wrinkled",
     });
@@ -106,7 +106,35 @@ describe("clothing transitions", () => {
     });
     expect(result.state.agents).toEqual(before.agents);
     expect(() =>
-      adjustClothing(before, shirtId, { schemaVersion: 2, arrangement: "x" } as never),
+      adjustClothing(before, shirtId, alice, { schemaVersion: 2, arrangement: "x" } as never),
     ).toThrow();
+  });
+
+  it("rejects adjusting a garment worn by another agent", () => {
+    const bob = AgentIdSchema.parse("bob");
+    const base = runtime([], []);
+    const before = {
+      ...base,
+      items: [
+        ItemInstanceSchema.parse({
+          ...instance(shirtId, "worn"),
+          ownership: { kind: "worn", agentId: bob },
+        }),
+      ],
+      agents: [
+        base.agents[0]!,
+        {
+          ...base.agents[0]!,
+          agentId: bob,
+          appearance: {
+            ...base.agents[0]!.appearance,
+            wornItemIds: [shirtId],
+          },
+        },
+      ],
+    };
+    expect(
+      adjustClothing(before, shirtId, alice, { schemaVersion: 1, arrangement: "wrinkled" }),
+    ).toMatchObject({ kind: "domain_failure", code: "item_not_worn", state: before });
   });
 });

@@ -7,11 +7,11 @@ import {
   type AgentId,
   type ClothingInstanceState,
   type EntityId,
-  type ItemInstance,
 } from "@god-sim/protocol";
 
 import {
   assertItemAppearanceInvariants,
+  capacityUnitsFor,
   carriedCapacityUnits,
   type ItemAppearanceRuntimeState,
 } from "./item-appearance-state";
@@ -38,15 +38,6 @@ function failed(
   code: ClothingTransitionFailureCode,
 ): ClothingTransitionResult {
   return { kind: "domain_failure", code, state };
-}
-
-function definitionUnits(state: ItemAppearanceRuntimeState, item: ItemInstance): number {
-  const key = `${item.definition.definitionId}@${item.definition.version}`;
-  const units = state.capacityUnitsByDefinition.get(key);
-  if (units === undefined || !Number.isInteger(units) || units < 0) {
-    throw new Error(`Invalid capacity units for ${key}`);
-  }
-  return units * item.quantity;
 }
 
 function withOwnership(
@@ -106,7 +97,7 @@ export function undressItem(
   if (item.ownership.kind !== "worn" || item.ownership.agentId !== agentId) {
     return failed(state, "item_not_worn");
   }
-  if (carriedCapacityUnits(state, agentId) + definitionUnits(state, item) > capacityLimit) {
+  if (carriedCapacityUnits(state, agentId) + capacityUnitsFor(state, item) > capacityLimit) {
     return failed(state, "carry_capacity_full");
   }
   const next = withOwnership(state, EntityIdSchema.parse(itemId), "carried");
@@ -118,12 +109,15 @@ export function undressItem(
 export function adjustClothing(
   state: ItemAppearanceRuntimeState,
   itemId: EntityId,
+  agentId: AgentId,
   instanceStateValue: ClothingInstanceState,
 ): ClothingTransitionResult {
   const instanceState = ClothingInstanceStateSchema.parse(instanceStateValue);
   const item = state.items.find((candidate) => candidate.id === itemId);
   if (!item) return failed(state, "unknown_item");
-  if (item.ownership.kind !== "worn") return failed(state, "item_not_worn");
+  if (item.ownership.kind !== "worn" || item.ownership.agentId !== agentId) {
+    return failed(state, "item_not_worn");
+  }
   return {
     kind: "applied",
     state: {
