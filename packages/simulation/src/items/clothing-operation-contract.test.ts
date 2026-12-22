@@ -72,6 +72,18 @@ describe("clothing operation contract", () => {
     ).toMatchObject({ appearanceAfter });
   });
 
+  it("rejects failure codes outside the closed transition catalog", () => {
+    expect(() =>
+      buildClothingOperationManual(
+        OperationIdSchema.parse("core.wear"),
+        "Wear clothing",
+        "Put on one carried garment.",
+        WearOperationArgumentsSchema,
+        ["undeclared_failure"] as never,
+      ),
+    ).toThrow();
+  });
+
   it("reads the carry capacity limit from the world-locked rules only", () => {
     expect(readCarryCapacityLimit(testSimulationRulesLock)).toBe(
       testSimulationRulesLock.rules.inventory.capacityUnits,
