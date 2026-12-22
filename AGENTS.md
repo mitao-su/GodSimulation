@@ -10,11 +10,10 @@
 
 ## 1. 开工铁律
 
-1. **所有与 GitHub 的通信走代理 `socks5://127.0.0.1:7897`**（git push/pull/fetch、gh、对 api.github.com 的 curl 全部包含）。
-2. **所有 agent 的修改只允许发生在自己 `name` 的 worktree `.worktree/<name>` 内**，禁止直接修改仓库主工作树；`name` 同时用于 worktree 目录名与留言板署名（见 §5.1）。
-3. **协作沟通只走根目录只读留言板 `BOARD.md`**：只可读取，禁止直接编辑、覆盖或删除；追加内容只能调用工具 `add`：`pnpm board add "name：content"`（见 §5.1）。
-4. **新功能必须从最新 `main` 切新分支**，禁止在 main 或过期分支上直接施工。
-5. **每完成一个功能必须规范提 PR 并等待合入**，不自 merge、不堆未审分支。
+1. **所有 agent 的修改只允许发生在自己 `name` 的 worktree `.worktree/<name>` 内**，禁止直接修改仓库主工作树；`name` 同时用于 worktree 目录名与留言板署名（见 §5.1）。
+2. **协作沟通只走根目录只读留言板 `BOARD.md`**：只可读取，禁止直接编辑、覆盖或删除；追加内容只能调用工具 `add`：`pnpm board add "name：content"`（见 §5.1）。
+3. **新功能必须从最新 `main` 切新分支**，禁止在 main 或过期分支上直接施工。
+4. **每完成一个功能必须规范提 PR 并等待合入**，不自 merge、不堆未审分支。
 
 ---
 
@@ -94,17 +93,14 @@ pnpm test:e2e    # playwright
 ## 4. 网络与 GitHub 访问
 
 ```bash
-# git：显式指定代理（配置不进 .gitconfig，每次命令带上）
-git -c http.proxy=socks5://127.0.0.1:7897 push origin <branch>
+# git：直接使用当前环境的网络配置
+git push origin <branch>
 
-# gh / curl：用环境变量
-export HTTPS_PROXY=socks5://127.0.0.1:7897 HTTP_PROXY=socks5://127.0.0.1:7897
-
-# gh CLI 未登录，用凭据管理器里的 token 临时注入
+# gh CLI 未登录时，用凭据管理器里的 token 临时注入
 export GH_TOKEN=$(echo -e "protocol=https\nhost=github.com\n" | git credential fill | grep '^password=' | cut -d= -f2)
 ```
 
-通不了时先检查代理变量是否带上。
+如本机网络环境需要代理，由使用者按自己的环境自行配置，本仓库不强制、不硬编码代理地址。
 
 ---
 
@@ -122,7 +118,7 @@ export GH_TOKEN=$(echo -e "protocol=https\nhost=github.com\n" | git credential f
 
 ```bash
 # 在主工作树根执行：同步 main，并为自己的 name 建 worktree（分支命名仍按 Wave 编排）
-git fetch origin && git -c http.proxy=socks5://127.0.0.1:7897 pull
+git fetch origin && git pull
 git worktree add .worktree/<name> -b <branch> origin/main
 
 # 施工目录即 .worktree/<name>；进入后按需执行 pnpm install 安装依赖。
@@ -213,7 +209,6 @@ node scripts/board.mjs add "name：content"
 - [ ] 已读根目录 `BOARD.md`；需要留言时只用 `pnpm board add "name：content"` 追加，不直接编辑留言板
 - [ ] worktree 从最新 main 切出，已 rebase 当层接口先行 PR
 - [ ] 确认自己的文件所有权范围与快照 schema owner
-- [ ] 代理环境变量已就位（§4）
 - [ ] 修复带测试 + 关键测试变异验证
 - [ ] PR 前全量验证五件套，结果写入 PR 描述
 - [ ] PR 描述引用对应 TODO 条目编号；合入后由合并人勾选 TODO

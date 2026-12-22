@@ -32,7 +32,7 @@ W1-IF/W1-B-P3 交给同一个保存格式 owner；W2-IF/W2-X、W3-IF/W3-X、W4-I
 
 每个行为修复必须有测试。关键测试必须做变异验证：临时恢复旧错误行为，确认新增测试失败，再还原正确实现；变异代码不得提交。完成后运行 pnpm lint、pnpm typecheck、pnpm test、pnpm build、pnpm test:e2e。失败必须修复或如实报告，禁止吞错后声称完成。
 
-提交使用 Conventional Commits。PR 描述引用具体 TODO 条目原文，说明实现、测试、变异验证和五项全量命令结果。所有 GitHub 通信显式使用 socks5://127.0.0.1:7897；不自行 merge，不勾选 TODO，不修改 Wave 合入状态，不提交 private/、free_model.local、data/、workspace/、密钥或真实模型响应。
+提交使用 Conventional Commits。PR 描述引用具体 TODO 条目原文，说明实现、测试、变异验证和五项全量命令结果。不自行 merge，不勾选 TODO，不修改 Wave 合入状态，不提交 private/、free_model.local、data/、workspace/、密钥或真实模型响应。
 ```
 
 ## L1 提示词
