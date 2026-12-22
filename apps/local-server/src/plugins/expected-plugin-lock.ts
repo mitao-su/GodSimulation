@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
-import { PluginLockSchema, type PluginLock } from "@god-sim/protocol";
+import { compareStableIds, PluginLockSchema, type PluginLock } from "@god-sim/protocol";
 
 import type { LocalPluginDescriptor } from "../config/local-config";
 
@@ -70,7 +70,7 @@ export async function buildExpectedPluginLock(
       };
     }),
   );
-  entries.sort((left, right) => left.pluginId.localeCompare(right.pluginId));
+  entries.sort((left, right) => compareStableIds(left.pluginId, right.pluginId));
   const duplicate = entries.find(
     (entry, index) => index > 0 && entries[index - 1]?.pluginId === entry.pluginId,
   );
