@@ -21,6 +21,7 @@ export * from "./events/operation-terminated.event";
 export * from "./events/perceptible-result-emitted.event";
 export * from "./events/perception-recorded.event";
 export * from "./events/world-released.event";
+export * from "./execution/effect-permission";
 export * from "./execution/host-operation-contract";
 export * from "./execution/operation-arbitration-failure";
 export * from "./execution/task-contract";

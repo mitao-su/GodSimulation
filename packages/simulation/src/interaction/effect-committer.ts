@@ -1,11 +1,12 @@
 import { JsonValueSchema, type DomainEvent } from "@god-sim/protocol";
-import { EffectProposalSchema, type EffectProposal } from "@god-sim/plugin-sdk";
+import { EffectProposalSchema, assertEffectPermission, type EffectProposal } from "@god-sim/plugin-sdk";
 
 import { createEffectEvents, type EventChange, type EventMetadata } from "./domain-event-factory";
 import type { PluginRegistry } from "../world/plugin-registry";
 import { facingToward } from "../world/facing";
 import { SpatialIndex } from "../world/spatial-index";
 import { hasElapsedMoveStep } from "../execution/core/hosted-move-state";
+import { readDeclaredEffectPermissions } from "../execution/operation-permissions";
 import { bladderSensation, type WorldState } from "../world/world-state";
 
 export interface CommitRejection {
@@ -259,6 +260,30 @@ export function commitProposal(
         }
         changes.push({ effect });
         break;
+      }
+
+      case "set_body_facts": {
+        const agent = agents.get(effect.agentId);
+        if (!agent) {
+          return rejected(world, effectIndex, "unknown_agent", `Unknown agent ${effect.agentId}`);
+        }
+        try {
+          assertEffectPermission(effect, readDeclaredEffectPermissions(registry, agent));
+        } catch (error) {
+          return rejected(
+            world,
+            effectIndex,
+            "permission_denied",
+            error instanceof Error ? error.message : String(error),
+          );
+        }
+        // 身体事实的写入运行时尚未接入线上状态；有权限也不得静默提交或伪造成功。
+        return rejected(
+          world,
+          effectIndex,
+          "unsupported_effect",
+          "Body facts write runtime is not wired",
+        );
       }
     }
   }
