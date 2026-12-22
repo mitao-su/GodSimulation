@@ -187,7 +187,7 @@ export function App({ client }: AppProps) {
             <div className="world-stage__errors">
               {commandError ? <div className="command-error" role="alert">{commandError}</div> : null}
               {transportError ? (
-                <div className="command-error" role="alert">世界视图协议错误：{transportError}</div>
+                <div className="command-error" role="alert">世界视图传输异常：{transportError}</div>
               ) : null}
             </div>
           ) : null}
