@@ -9,6 +9,7 @@ import type {
 import type { DecisionProvider } from "@god-sim/model-gateway";
 import type { TimelineStore } from "@god-sim/timeline";
 
+import { DecisionRequestCoordinator } from "../decisions/decision-request-coordinator";
 import { PersistenceWriter } from "../persistence/persistence-writer";
 import { testSimulationRulesLock } from "../testing/simulation-rules-test-fixture";
 import { SessionCoordinator } from "./session-coordinator";
@@ -1248,5 +1249,52 @@ describe("SessionCoordinator", () => {
       expect.objectContaining({ type: "world_command" }),
     );
     await coordinator.stop();
+  });
+
+  it("settles the decision coordinator when a view closes a decision cycle", async () => {
+    const settle = vi.spyOn(DecisionRequestCoordinator.prototype, "settle");
+    const worker = new FakeWorker();
+    const deferred = deferredProvider();
+    const coordinator = new SessionCoordinator({
+      worker,
+      decisionProvider: deferred.provider,
+      persistence: PersistenceWriter.inMemory(),
+      modelId: "fixed-test",
+      decisionMaxAttempts: 1,
+      now: () => "2026-08-31T00:00:00.000Z",
+    });
+    await coordinator.start();
+
+    try {
+      worker.emit({ type: "decision_requested", request: request("alice") });
+      await vi.waitFor(() => expect(deferred.calls).toEqual(["alice"]));
+      deferred.resolvers.get("alice")!.resolve(waitDecision("alice"));
+      await vi.waitFor(() => expect(worker.sent).toHaveLength(1));
+
+      worker.emit({
+        type: "world_view",
+        view: {
+          ...worldView(),
+          pendingDecisions: [
+            {
+              requestId: "request-alice" as never,
+              agentId: "alice" as never,
+              status: "ready",
+              reason: "Choose",
+              proposalReason: null,
+              headProposal: null,
+              bodyProposal: null,
+              error: null,
+            },
+          ],
+        },
+      });
+      await coordinator.waitForIdle();
+
+      expect(settle).toHaveBeenCalledWith("request-alice");
+    } finally {
+      await coordinator.stop();
+      settle.mockRestore();
+    }
   });
 });

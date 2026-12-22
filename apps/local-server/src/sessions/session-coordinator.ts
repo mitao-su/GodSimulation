@@ -234,6 +234,7 @@ export class SessionCoordinator {
         );
         if (pending?.status === "ready" || pending?.status === "error") {
           this.#pendingDecisionMessages.delete(requestId);
+          this.#decisions.settle(requestId);
         }
       }
     }

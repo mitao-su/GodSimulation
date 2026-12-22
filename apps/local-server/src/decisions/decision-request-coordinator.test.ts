@@ -194,6 +194,65 @@ describe("DecisionRequestCoordinator", () => {
     ]);
   });
 
+  it("resets correction count and re-persists after a cycle settles", async () => {
+    const records: ModelCallRecord[] = [];
+    const requests: ModelDecisionRequest[] = [];
+    const decisionCoordinator = new DecisionRequestCoordinator({
+      provider: {
+        async decide(requestValue) {
+          requests.push(requestValue);
+          return waitDecision;
+        },
+      },
+      persistence: new PersistenceWriter(
+        storeWith(async (record) => {
+          records.push(record);
+        }),
+      ),
+      modelId: "fixed-test",
+      now: () => "2026-08-31T00:00:00.000Z",
+      monotonicNow: () => 10,
+    });
+
+    await decisionCoordinator.decide(request);
+    decisionCoordinator.settle(request.requestId);
+    await decisionCoordinator.decide(request);
+
+    // 计数清零后是新周期的第 1 次尝试，不追加纠错反馈；已落库标记也释放，允许再次落库。
+    expect(requests).toHaveLength(2);
+    expect(requests[1]).toEqual(request);
+    expect(requests[1]?.messages).toHaveLength(1);
+    expect(records).toHaveLength(2);
+    expect(records[1]).toMatchObject({ status: "accepted", taskDecision: waitDecision });
+  });
+
+  it("keeps correction count and audit suppression until a cycle settles", async () => {
+    const records: ModelCallRecord[] = [];
+    const requests: ModelDecisionRequest[] = [];
+    const decisionCoordinator = new DecisionRequestCoordinator({
+      provider: {
+        async decide(requestValue) {
+          requests.push(requestValue);
+          return waitDecision;
+        },
+      },
+      persistence: new PersistenceWriter(
+        storeWith(async (record) => {
+          records.push(record);
+        }),
+      ),
+      modelId: "fixed-test",
+      now: () => "2026-08-31T00:00:00.000Z",
+      monotonicNow: () => 10,
+    });
+
+    await decisionCoordinator.decide(request);
+    await decisionCoordinator.decide(request);
+
+    expect(requests[1]?.messages.length).toBeGreaterThan(request.messages.length);
+    expect(records).toHaveLength(1);
+  });
+
   it("delivers a model result that became durable before shutdown cancellation", async () => {
     let persistenceStarted!: () => void;
     const started = new Promise<void>((resolve) => {
