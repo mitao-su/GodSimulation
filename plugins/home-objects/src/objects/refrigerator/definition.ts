@@ -22,9 +22,6 @@ export const refrigeratorDefinition: ObjectDefinition<RefrigeratorState> = {
   collision: {
     blocksMovement: () => true,
   },
-  movement: {
-    blocksMovement: () => true,
-  },
   vision: {
     blocksVision: () => true,
   },

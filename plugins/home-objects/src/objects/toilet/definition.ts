@@ -22,9 +22,6 @@ export const toiletDefinition: ObjectDefinition<ToiletState> = {
   collision: {
     blocksMovement: () => true,
   },
-  movement: {
-    blocksMovement: () => true,
-  },
   occupancy: {
     capacity: 1,
     occupant: (state) => state.occupiedBy,

@@ -35,7 +35,6 @@ const wallDefinition: ObjectDefinition<Record<string, never>> = {
     interactionOffsets: [{ x: 0, y: 1 }],
   },
   collision: { blocksMovement: () => true },
-  movement: { blocksMovement: () => true },
   vision: { blocksVision: () => true },
   interactions: [],
   observe: () => ({ status: "solid", summary: "Wall", details: {} }),
@@ -67,7 +66,6 @@ const fridgeDefinition: ObjectDefinition<FridgeState> = {
     interactionOffsets: [{ x: 0, y: 1 }],
   },
   collision: { blocksMovement: () => true },
-  movement: { blocksMovement: () => true },
   occupancy: {
     capacity: 1,
     occupant: (state) => state.holder,
@@ -589,7 +587,6 @@ export const testSimulationRulesLock = createSimulationRulesLock({
       timePressureFullAtTicks: 43_200,
     },
     inventory: { capacityUnits: 9 },
-    perception: { visionRadius: 6 },
     operations: {
       move: { ticksPerCell: 2 },
       wait: { defaultDurationTicks: 600, maxDurationTicks: 600 },

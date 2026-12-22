@@ -26,9 +26,6 @@ export const wallDefinition: ObjectDefinition<WallState> = {
   collision: {
     blocksMovement: () => true,
   },
-  movement: {
-    blocksMovement: () => true,
-  },
   vision: {
     blocksVision: () => true,
   },
