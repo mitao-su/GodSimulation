@@ -54,14 +54,34 @@ export async function retryOnPortCollision<T>(
   }
 }
 
-function outputTail(child: ChildProcessWithoutNullStreams): () => string {
+/** 追加时立即捕获 ready 行，避免日志把只保留 8k 的输出缓冲区截断后丢掉就绪证据。 */
+export function createOutputTrace(): {
+  append(chunk: string): void;
+  read(): string;
+  readyUrl(): string | null;
+} {
   let output = "";
-  const append = (chunk: Buffer): void => {
-    output = `${output}${chunk.toString("utf8")}`.slice(-8_000);
+  let ready: string | null = null;
+  return {
+    append(chunk: string): void {
+      output = `${output}${chunk}`;
+      ready ??= readReadyUrl(output);
+      output = output.slice(-8_000);
+    },
+    read: () => output,
+    readyUrl: () => ready,
   };
+}
+
+function outputTail(child: ChildProcessWithoutNullStreams): {
+  readOutput(): string;
+  readReadyUrl(): string | null;
+} {
+  const trace = createOutputTrace();
+  const append = (chunk: Buffer): void => trace.append(chunk.toString("utf8"));
   child.stdout.on("data", append);
   child.stderr.on("data", append);
-  return () => output;
+  return { readOutput: trace.read, readReadyUrl: trace.readyUrl };
 }
 
 /** 子进程自己打印的 status:ready 行；只认这份证据，避免连到抢占同一端口的其他 e2e 服务。 */
@@ -92,13 +112,14 @@ async function waitForReady(
   child: ChildProcessWithoutNullStreams,
   url: string,
   readOutput: () => string,
+  readReadyUrl: () => string | null,
 ): Promise<void> {
   const deadline = Date.now() + 15_000;
   while (Date.now() < deadline) {
     if (child.exitCode !== null) {
       throw new Error(`Test app exited with code ${child.exitCode}:\n${readOutput()}`);
     }
-    const readyUrl = readReadyUrl(readOutput());
+    const readyUrl = readReadyUrl();
     if (readyUrl !== null) {
       if (readyUrl !== url) {
         throw new Error(`Test app reported ${readyUrl} but ${url} was expected:\n${readOutput()}`);
@@ -149,10 +170,10 @@ export async function launchTestApp(scenario: TestScenario): Promise<RunningTest
         windowsHide: true,
       },
     );
-    const readOutput = outputTail(child);
+    const { readOutput, readReadyUrl } = outputTail(child);
     const url = `http://127.0.0.1:${port}`;
     try {
-      await waitForReady(child, url, readOutput);
+      await waitForReady(child, url, readOutput, readReadyUrl);
     } catch (error) {
       child.kill();
       await waitForExit(child);

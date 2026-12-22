@@ -3,7 +3,12 @@ import { createServer } from "node:net";
 
 import { describe, expect, it } from "vitest";
 
-import { allocateFreePort, readReadyUrl, retryOnPortCollision } from "../e2e/test-app";
+import {
+  allocateFreePort,
+  createOutputTrace,
+  readReadyUrl,
+  retryOnPortCollision,
+} from "../e2e/test-app";
 
 async function occupy(port: number): Promise<() => Promise<void>> {
   const server = createServer();
@@ -112,7 +117,19 @@ describe("e2e test app readiness evidence", () => {
 
   it("requires waitForReady to consume the ready-line evidence", async () => {
     const source = await readFile(new URL("../e2e/test-app.ts", import.meta.url), "utf8");
-    expect(source).toContain("const readyUrl = readReadyUrl(readOutput());");
+    expect(source).toContain("const readyUrl = readReadyUrl();");
     expect(source).toContain("if (readyUrl !== url)");
+  });
+
+  it("keeps the ready evidence when later output truncates the buffer", () => {
+    const trace = createOutputTrace();
+    trace.append(`${"x".repeat(9_000)}\n`);
+    trace.append(
+      '{"status":"ready","scenario":"basic-loop","url":"http://127.0.0.1:4411"}\n',
+    );
+    trace.append("y".repeat(9_000));
+
+    expect(trace.readyUrl()).toBe("http://127.0.0.1:4411");
+    expect(trace.read()).not.toContain('"status":"ready"');
   });
 });
