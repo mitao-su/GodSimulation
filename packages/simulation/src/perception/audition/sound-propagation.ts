@@ -31,14 +31,16 @@ function hashUnit(path: string, index: number, sample: number): number {
   return (hash >>> 0) / 0x1_0000_0000;
 }
 
-/** 模糊内容由 blurSample（世界确定性随机源提供）与字段路径决定，同输入必同结果。 */
+/**
+ * 模糊内容由 blurSample（世界确定性随机源提供）与字段路径决定，同输入必同结果。
+ * blurSample 同时充当散列种子与遮罩阈值，代码里不再自定模糊强度的系数。
+ */
 export function blurSoundPayload(payload: JsonObject, blurSample: number): JsonObject {
-  const maskFraction = 0.25 + 0.5 * blurSample;
   const blur = (value: JsonValue, path: string): JsonValue => {
     if (typeof value === "string") {
       let blurred = "";
       for (let index = 0; index < value.length; index += 1) {
-        blurred += hashUnit(path, index, blurSample) < maskFraction ? "…" : value[index];
+        blurred += hashUnit(path, index, blurSample) < blurSample ? "…" : value[index];
       }
       return blurred;
     }
