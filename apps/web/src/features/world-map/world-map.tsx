@@ -75,35 +75,37 @@ export function WorldMap({ view, onSelect }: WorldMapProps) {
         tabIndex={zoomed ? 0 : undefined}
         data-zoomed={zoomed}
       />
-      <div className="world-map__controls" role="group" aria-label="地图缩放">
-        <button
-          type="button"
-          aria-label="缩小地图"
-          title="缩小地图"
-          disabled={!zoomed || renderError !== null}
-          onClick={() => setZoomStep((step) => Math.max(0, step - 1))}
-        >
-          <ZoomOut aria-hidden="true" size={17} />
-        </button>
-        <button
-          type="button"
-          aria-label="适应窗口"
-          title="适应窗口"
-          disabled={!zoomed || renderError !== null}
-          onClick={() => setZoomStep(0)}
-        >
-          <Maximize aria-hidden="true" size={16} />
-        </button>
-        <button
-          type="button"
-          aria-label="放大地图"
-          title="放大地图"
-          disabled={zoomStep >= zoomLevels.length - 1 || renderError !== null}
-          onClick={() => setZoomStep((step) => Math.min(zoomLevels.length - 1, step + 1))}
-        >
-          <ZoomIn aria-hidden="true" size={17} />
-        </button>
-      </div>
+      {renderError === null ? (
+        <div className="world-map__controls" role="group" aria-label="地图缩放">
+          <button
+            type="button"
+            aria-label="缩小地图"
+            title="缩小地图"
+            disabled={!zoomed}
+            onClick={() => setZoomStep((step) => Math.max(0, step - 1))}
+          >
+            <ZoomOut aria-hidden="true" size={17} />
+          </button>
+          <button
+            type="button"
+            aria-label="适应窗口"
+            title="适应窗口"
+            disabled={!zoomed}
+            onClick={() => setZoomStep(0)}
+          >
+            <Maximize aria-hidden="true" size={16} />
+          </button>
+          <button
+            type="button"
+            aria-label="放大地图"
+            title="放大地图"
+            disabled={zoomStep >= zoomLevels.length - 1}
+            onClick={() => setZoomStep((step) => Math.min(zoomLevels.length - 1, step + 1))}
+          >
+            <ZoomIn aria-hidden="true" size={17} />
+          </button>
+        </div>
+      ) : null}
       {renderError ? (
         <div className="world-map__error" role="alert">
           地图渲染失败：{renderError}
