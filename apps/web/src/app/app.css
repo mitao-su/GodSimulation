@@ -417,7 +417,8 @@ input:focus-visible {
   color: var(--green);
 }
 
-.decision-banner--error > svg {
+.decision-banner--error > svg,
+.decision-banner--technically_blocked > svg {
   color: var(--coral);
 }
 
