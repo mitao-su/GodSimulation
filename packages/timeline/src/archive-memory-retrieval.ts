@@ -1,3 +1,5 @@
+import { compareStableIds } from "@god-sim/protocol";
+
 import {
   type ArchivedMemory,
   type ArchiveMemoryDecayPolicy,
@@ -12,10 +14,6 @@ import {
 
 const IMPORTANCE_LEVELS = ["critical", "high", "normal", "low"] as const;
 const WEIGHT_SUM_TOLERANCE = Number.EPSILON * 8;
-
-function compareStableIds(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
-}
 
 function assertUnitInterval(value: number, name: string): void {
   if (!Number.isFinite(value) || value < 0 || value > 1) {
