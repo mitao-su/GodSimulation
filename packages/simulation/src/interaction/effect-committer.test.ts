@@ -87,4 +87,26 @@ describe("commitProposal", () => {
       world: before,
     });
   });
+
+  it("rejects a bodyFacts effect without an authoritative permission declaration", () => {
+    const before = simulationTestWorld();
+    const proposal: EffectProposal = {
+      effects: [
+        {
+          type: "set_body_facts",
+          agentId: "alice" as never,
+          permission: "body_facts_write",
+          bodyFacts: { schemaVersion: 1 },
+        },
+      ],
+    };
+    const result = commitProposal(before, testPluginRegistry, proposal, metadata);
+    expect(result).toMatchObject({
+      accepted: false,
+      reason: { code: "permission_denied" },
+      world: before,
+    });
+    if (result.accepted) return;
+    expect(result.reason.message).toContain("body_facts_write");
+  });
 });

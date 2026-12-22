@@ -4,7 +4,9 @@ import {
   AgentIdSchema,
   BodyFactsSchema,
   CoordinateSchema,
+  EffectPermissionSchema,
   EntityIdSchema,
+  type EffectPermission,
   JsonValueSchema,
   OperationCallIdSchema,
   OperationDomainFailureCodeSchema,
@@ -79,10 +81,6 @@ export const EmitPerceptibleResultEffectSchema = z
     summary: z.string().min(1).max(500),
   })
   .strict();
-
-/** 效果可声明的写权限；未声明该权限的操作不得提交对应效果。 */
-export const EffectPermissionSchema = z.enum(["body_facts_write"]);
-export type EffectPermission = z.infer<typeof EffectPermissionSchema>;
 
 /** 只有显式声明 body_facts_write 的效果才能修改权威身体事实，载荷是结构化变更。 */
 export const SetBodyFactsEffectSchema = z

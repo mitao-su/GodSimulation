@@ -1,8 +1,10 @@
 import { z } from "zod";
 
 import {
+  OperationEffectPermissionsSchema,
   OperationIdSchema,
   OperationManualSchema,
+  type OperationEffectPermissions,
   type OperationId,
   type OperationManual,
 } from "@god-sim/protocol";
@@ -11,6 +13,7 @@ export const AgentOperationDefinitionSchema = z
   .object({
     operationId: OperationIdSchema,
     manual: OperationManualSchema,
+    permissions: OperationEffectPermissionsSchema.optional(),
   })
   .strict()
   .superRefine((definition, context) => {
@@ -27,4 +30,6 @@ export const AgentOperationDefinitionSchema = z
 export interface AgentOperationDefinition {
   readonly operationId: OperationId;
   readonly manual: OperationManual;
+  /** 权威写权限声明；缺失表示不授予任何效果写权限。 */
+  readonly permissions?: OperationEffectPermissions | undefined;
 }
