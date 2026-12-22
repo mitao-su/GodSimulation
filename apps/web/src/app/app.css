@@ -531,6 +531,28 @@ input:focus-visible {
   bottom: 14px;
 }
 
+.world-stage[data-stale="true"] .decision-banner,
+.world-stage[data-stale="true"] .world-map {
+  filter: saturate(0.45);
+  opacity: 0.62;
+}
+
+.stale-badge {
+  position: absolute;
+  z-index: 4;
+  bottom: 12px;
+  left: 12px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--amber);
+  border-radius: 4px;
+  color: #f2cc7b;
+  background: #332a18;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
 .inspector-empty {
   display: flex;
   align-items: center;
