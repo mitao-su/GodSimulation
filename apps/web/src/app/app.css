@@ -513,11 +513,6 @@ input:focus-visible {
 
 .world-map__error,
 .command-error {
-  position: absolute;
-  z-index: 4;
-  right: 12px;
-  bottom: 12px;
-  max-width: min(420px, calc(100% - 24px));
   padding: 9px 11px;
   border: 1px solid #924f4c;
   border-radius: 5px;
@@ -527,8 +522,29 @@ input:focus-visible {
   line-height: 16px;
 }
 
-.command-error {
+.world-map__error {
+  position: absolute;
+  z-index: 4;
+  right: 12px;
+  bottom: 12px;
+  max-width: min(420px, calc(100% - 24px));
+}
+
+.world-stage__errors {
+  position: absolute;
+  z-index: 4;
+  right: 12px;
   bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: min(420px, calc(100% - 24px));
+}
+
+.command-error {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .world-stage[data-stale="true"] .decision-banner,

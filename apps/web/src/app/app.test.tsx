@@ -132,6 +132,7 @@ class FakeWorldClient implements WorldClientPort {
   readonly #view: WorldView;
   #errorListener: ((message: string) => void) | null = null;
   #viewListener: ((view: WorldView) => void) | null = null;
+  #sendError: string | null = null;
 
   constructor(initialView: WorldView) {
     this.#view = initialView;
@@ -160,8 +161,13 @@ class FakeWorldClient implements WorldClientPort {
     this.#viewListener?.(nextView);
   }
 
+  failCommands(message: string): void {
+    this.#sendError = message;
+  }
+
   async send(command: WorldCommand): Promise<void> {
     this.sentCommands.push(command);
+    if (this.#sendError) throw new Error(this.#sendError);
   }
 
   connect(): void {}
@@ -316,6 +322,22 @@ describe("director workbench", () => {
 
     expect(document.querySelector(".world-stage")).not.toHaveAttribute("data-stale");
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("keeps both command and transport errors visible in one stack", async () => {
+    const client = new FakeWorldClient(view("READY_FOR_RELEASE", "ready"));
+    client.failCommands("世界命令提交失败（HTTP 500）");
+    render(<App client={client} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "放行世界" }));
+    act(() => client.emitError("世界视图协议不匹配"));
+
+    const stack = document.querySelector(".world-stage__errors");
+    expect(stack).not.toBeNull();
+    const alerts = within(stack as HTMLElement).getAllByRole("alert");
+    expect(alerts).toHaveLength(2);
+    expect(alerts[0]).toHaveTextContent("世界命令提交失败（HTTP 500）");
+    expect(alerts[1]).toHaveTextContent("世界视图协议不匹配");
   });
 
   it("offers an explicit retry command for a recoverable persistence failure", async () => {
