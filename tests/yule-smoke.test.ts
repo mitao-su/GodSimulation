@@ -3,6 +3,8 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { applyEvent, initialState } from "../yule/doudizhu/manager.mjs";
+
 interface Card {
   readonly rank: number;
   readonly suit: number;
@@ -32,7 +34,7 @@ interface DeckApi {
 }
 
 const root = resolve(import.meta.dirname, "..");
-const html = readFileSync(resolve(root, "yule", "doudizhu.html"), "utf8");
+const html = readFileSync(resolve(root, "yule", "doudizhu", "doudizhu.html"), "utf8");
 const script = html.split("<script>")[1]?.split("</script>")[0] ?? "";
 const js = script.replace(/\nstart\(\);\s*$/u, "\n");
 const element = () => ({
@@ -111,5 +113,24 @@ describe("yule 可玩页冒烟", () => {
     expect(api.state().over).toBe(true);
     expect(api.hands().some((hand) => hand.length === 0)).toBe(true);
     expect(api.candidates(api.shuffled(629).slice(0, 17)).length).toBeGreaterThan(0);
+  });
+});
+
+describe("yule 牌局校验器", () => {
+  it("统一数字座位事件序列可重放", () => {
+    let state = initialState();
+    for (const event of ["0:♣4", "2:♣5", "0:♣7", "1:♣8"]) {
+      state = applyEvent(state, event);
+      expect(state.error).toBeNull();
+    }
+    expect(state.events).toHaveLength(4);
+    expect(state.last?.type).toBe("single");
+  });
+
+  it("同桌连续出牌不能绕过压牌判定", () => {
+    let state = applyEvent(initialState(), "0:♣4");
+    state = applyEvent(state, "0:♠5");
+    expect(state.error).toBe("不能连续出牌，等其他两家 pass 或压牌");
+    expect(state.events).toHaveLength(1);
   });
 });
