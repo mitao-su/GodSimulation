@@ -81,21 +81,26 @@ export class SessionCoordinator {
     // 先让 worker 停止现实 Tick，再取消模型等待和清理 host 任务。
     // 如果先等待 host 任务，worker 仍会按定时器推进世界，正常停机的
     // 最后检查点就可能比调用方观察到的运行状态多出一个 Tick。
-    await this.#worker.stop();
-    this.#decisions.cancelAll();
-    await this.waitForIdle();
-    this.#pendingDecisionMessages.clear();
-    this.#pendingDecisionOutcomes.clear();
-    await this.waitForIdle();
-    this.#unsubscribeWorker?.();
-    this.#unsubscribeWorker = null;
+    // worker.stop() 失败也必须完成 host 侧清理，否则模型等待、任务与
+    // 数据库句柄都会被遗留；原错误继续向外抛出，不做静默兜底。
     try {
-      await this.#persistence.close();
-    } catch (error) {
+      await this.#worker.stop();
+    } finally {
+      this.#decisions.cancelAll();
+      await this.waitForIdle();
+      this.#pendingDecisionMessages.clear();
+      this.#pendingDecisionOutcomes.clear();
+      await this.waitForIdle();
+      this.#unsubscribeWorker?.();
+      this.#unsubscribeWorker = null;
       try {
-        this.#onError(error);
-      } catch {
-        // Shutdown must still finish when development logging fails.
+        await this.#persistence.close();
+      } catch (error) {
+        try {
+          this.#onError(error);
+        } catch {
+          // Shutdown must still finish when development logging fails.
+        }
       }
     }
   }
