@@ -156,6 +156,7 @@ node scripts/board.mjs add "name：content"
 - 一个 agent / 一条轨线 = 自己的 worktree（`.worktree/<name>`）= 一条分支 = 最终一个 PR。不串轨、不带私货。
 - 开工先读：本文件 → `PHILOSOPHY.md` → TODO 对应阶段 → Wave 编排中你的轨线卡；动工前先读根目录 `BOARD.md` 了解其他 agent 的最新留言。
 - 合并冲突只许在自己的所有权范围内解决；碰到别人地盘的冲突，停下来报告，不猜，并在留言板留言。
+- **开工前认领声明**：动工前先在 `BOARD.md` 用 `pnpm board add "name：认领 <路径>，本片只改这些文件"` 追加一条声明（一句一行、路径可多个），声明只在本片 PR 合入前有效；发现同文件已被他人声明即停下改题或等交接。该声明不改变轨线卡的「主写 / 只读 / 禁碰」与快照 schema owner。
 
 ---
 
@@ -216,6 +217,7 @@ node scripts/board.mjs add "name：content"
 - [ ] 已读根目录 `BOARD.md`；需要留言时只用 `pnpm board add "name：content"` 追加，不直接编辑留言板
 - [ ] worktree 从最新 `origin/work` 切出，PR base 为 `work`，已 rebase 当层接口先行 PR
 - [ ] 确认自己的文件所有权范围与快照 schema owner
+- [ ] 动工前已在 `BOARD.md` 追加本片认领声明，并确认无同文件冲突声明
 - [ ] 修复带测试 + 关键测试变异验证
 - [ ] PR 前全量验证五件套，结果写入 PR 描述
 - [ ] PR 描述引用对应 TODO 条目编号；合入后由合并人勾选 TODO
