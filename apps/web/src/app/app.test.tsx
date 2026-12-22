@@ -51,7 +51,7 @@ function view(
         entityId: "alice",
         kind: "agent",
         displayName: "Alice",
-        resourceId: "starter-agents.memao.alice",
+        resourceId: "starter-agents.modern-pixel.alice",
         position: { x: 2, y: 3 },
         facing: "east",
         renderLayer: 30,
