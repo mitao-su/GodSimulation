@@ -1,5 +1,7 @@
 # Simulation Rules and Tick Time Foundation Implementation Plan
 
+> **历史快照（2026-09-02，归档标注）**：本文记录当时规则集与时间地基的实施步骤，**不作为现行契约**；现行口径以 TODO 第 1 节约束、AGENTS.md §6 与 `docs/architecture/overview.md` 为准。本 plan 的规则集唯一数值来源与 `worldTick` 唯一可写时钟结论仍成立（TODO 约束 2/34、`content/rules/default.json`），作为历史实施记录保留；具体数值与字段形状以现行 `packages/protocol/src/rules/simulation-rules.ts` 与 `content/rules/default.json` 为准，新增规则字段须由保存格式 owner 带快照迁移处理。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make every cross-module simulation parameter come from a strict, versioned rule set locked into each world, then expose one deterministic game-time projection derived from `worldTick`.

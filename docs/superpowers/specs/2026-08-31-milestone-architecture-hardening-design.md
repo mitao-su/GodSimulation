@@ -6,6 +6,8 @@
 
 关联规格：`docs/superpowers/specs/2026-08-31-basic-simulation-loop-design.md`
 
+> **历史快照（2026-08-31，归档标注）**：本文记录当时的架构加固设计规格，**不作为现行契约**；现行口径以 TODO 第 1 节约束、AGENTS.md §6 与 `docs/architecture/overview.md` 为准。已知被后续推翻：`canStart` 建立时预筛 → 首步世界条件校验（AGENTS.md §6）、动态候选 → 直接 operation 引用（overview §13）。Event 稳定 ID、记忆引用真实 Event ID 与原子检查点结论仍成立（AGENTS.md §2 工程红线 3/4、TODO 约束 4）。
+
 ## 1. 目的
 
 首个玩法循环已经能够运行，但当前实现中有四处底层边界不够稳固：

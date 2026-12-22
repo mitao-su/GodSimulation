@@ -1,5 +1,7 @@
 # Basic Simulation Loop Implementation Plan
 
+> **历史快照（2026-08-31，归档标注）**：本文记录当时首个可玩里程碑的实施步骤与结论，**不作为现行契约**。现行口径以 `docs/architecture/character-context-implementation-todo.md` 第 1 节约束、AGENTS.md §6「关键架构事实」与 `docs/architecture/overview.md` 为准。已知被后续推翻：`BodySlot = HEAD|HANDS|BODY` 三轨 → `HEAD/BODY` 双轨（约束 6、AGENTS.md §6）；`goalOptions` / `taskOptionId` 动态候选与 `available_interactions` 白名单 → 直接 operation 引用与宿主静态说明书（overview §13、`packages/protocol/src/execution/host-operation-contract.ts`）；调用建立阶段 `canStart` 预筛 → 调用建立后的首个执行步骤校验世界条件（AGENTS.md §6）。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build the first playable local-browser milestone in which model-driven agents make high-level decisions and a deterministic program executes movement, perception, door, refrigerator, and toilet behavior.
