@@ -25,7 +25,7 @@ export const BOARD_ARCHIVE_FILENAME = "board-archive.sqlite";
 export const BOARD_READ_ONLY_MODE = 0o444;
 const BOARD_WRITABLE_MODE = 0o644;
 const WORKTREE_DIRECTORY = ".worktree";
-const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
+const NAME_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u;
 const LOCK_RETRY_MS = 20;
 const LOCK_TIMEOUT_MS = 5_000;
 const STALE_LOCK_MS = 30_000;
@@ -93,7 +93,7 @@ export function parseEntry(rawInput) {
   const content = rawInput.slice(separatorIndex + 1).trim();
   if (!NAME_PATTERN.test(name)) {
     throw new BoardEntryError(
-      `name 不合法：${JSON.stringify(name)}。name 只能包含字母、数字、点、下划线和连字符，且必须以字母或数字开头，并与 .worktree/<name> 目录名一致`,
+      `name 不合法：${JSON.stringify(name)}。name 只能包含字母（含中文等 Unicode 字母）、数字、点、下划线和连字符，且必须以字母或数字开头；worktree 内留言时须与 .worktree/<name> 目录名一致`,
     );
   }
   if (content.length === 0) {

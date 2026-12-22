@@ -65,6 +65,8 @@ afterEach(() => {
 describe("board entry format", () => {
   it("parses name：content and canonicalizes the separator", () => {
     expect(parseEntry("alice：你好：世界")).toEqual({ name: "alice", content: "你好：世界" });
+    expect(parseEntry(" 管理员 : 你好 ")).toEqual({ name: "管理员", content: "你好" });
+    expect(parseEntry("café_2：hi")).toEqual({ name: "café_2", content: "hi" });
     expect(parseEntry(" alice :  hello world ")).toEqual({
       name: "alice",
       content: "hello world",
