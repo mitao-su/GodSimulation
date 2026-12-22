@@ -112,7 +112,7 @@ const SEATS = ["landlord", "farmerA", "farmerB"];
 const SEAT_NAMES = { landlord: "地主", farmerA: "农民 A", farmerB: "农民 B" };
 const seatOf = (raw) => (/^[0-2]$/u.test(raw) ? SEATS[Number(raw)] : raw);
 
-function initialState() {
+export function initialState() {
   const dealt = deal();
   return {
     hands: { landlord: [...dealt.landlord], farmerA: [...dealt.farmerA], farmerB: [...dealt.farmerB] },
@@ -126,13 +126,17 @@ function initialState() {
   };
 }
 
-function applyEvent(state, raw) {
+export function applyEvent(state, raw) {
   if (state.winner) return { ...state, error: "牌局已结束" };
   const [seatPart, cardsPart = ""] = raw.split(":");
   const seat = seatOf(seatPart.trim());
   if (!SEATS.includes(seat)) return { ...state, error: `未知座位 ${seat}` };
   // 桌面有牌时任意座位可压（娱乐局抢压口径）；新回合首出才校验轮次。
   if (!state.last && SEATS[state.turn] !== seat) return { ...state, error: `该 ${SEATS[state.turn]} 首出，不是 ${seat}` };
+  // 自己是最后出牌者且桌面未清空时不得连续出牌，否则会绕过 canBeat。
+  if (state.last && state.lastSeat === seat && cardsPart.trim() !== "pass") {
+    return { ...state, error: "不能连续出牌，等其他两家 pass 或压牌" };
+  }
   const nextTurn = (state.turn + 1) % 3;
   const events = [...state.events, raw];
   if (cardsPart.trim() === "pass") {
@@ -196,5 +200,5 @@ if (command === "deal") {
   }
   printState(state);
 } else {
-  console.log("用法: node manager.mjs deal | beat <上一手...> -- <这一手...> | replay '0:♣4|2:♣5|0:♣7|1:♣8'");
+  console.log("用法: node yule/doudizhu/manager.mjs deal | beat <上一手...> -- <这一手...> | replay '0:♣4|2:♣5|0:♣7|1:♣8'");
 }
