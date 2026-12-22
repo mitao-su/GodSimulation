@@ -380,6 +380,8 @@ input:focus-visible {
 }
 
 .world-stage {
+  /* 右下浮层让位契约：缩放控件占距底部 9..53px，错误栈与地图错误都在其上；地图错误出现时控件不渲染。 */
+  --stage-control-band: 62px;
   position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -581,7 +583,7 @@ input:focus-visible {
   position: absolute;
   z-index: 4;
   right: 12px;
-  bottom: 62px;
+  bottom: var(--stage-control-band);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
