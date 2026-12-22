@@ -1,4 +1,5 @@
 import {
+  compareStableIds,
   OperationCallIdSchema,
   JsonObjectSchema,
   DirectTaskDecisionSchema,
@@ -246,7 +247,7 @@ function acknowledgeFuseResults(
 ): WorldState {
   let world = worldInput;
   for (const agentId of [...agentIds].sort((left, right) =>
-    left.localeCompare(right),
+    compareStableIds(left, right),
   )) {
     const agent = world.agents.get(agentId);
     if (!agent) throw new Error(`Cannot acknowledge results for unknown agent ${agentId}`);
@@ -380,7 +381,7 @@ function prepareCancellationLifecycles(
     const agent = world.agents.get(plan.agentId);
     if (!agent) throw new Error(`Unknown agent instance: ${plan.agentId}`);
     [...plan.removedCallIds]
-      .sort((left, right) => left.localeCompare(right))
+      .sort((left, right) => compareStableIds(left, right))
       .forEach((callId) => {
         const operation = agent.activeOperations.get(callId);
         if (!operation) throw new Error(`Cannot cancel missing operation ${callId}`);
@@ -622,12 +623,12 @@ function releaseDirectDecisionCycle(
     causationId: `release:${cycle.id}`,
     correlationId: cycle.id,
   };
-  for (const plan of [...plans].sort((left, right) => left.agentId.localeCompare(right.agentId))) {
+  for (const plan of [...plans].sort((left, right) => compareStableIds(left.agentId, right.agentId))) {
     const previousAgent = world.agents.get(plan.agentId)!;
     const nextAgent = releasedWorld.agents.get(plan.agentId)!;
     const started = [...nextAgent.activeOperations.values()]
       .filter((operation) => !previousAgent.activeOperations.has(operation.callId))
-      .sort((left, right) => left.callId.localeCompare(right.callId));
+      .sort((left, right) => compareStableIds(left.callId, right.callId));
     for (const operation of started) {
       if (!isOperationRuntimeCall(operation)) {
         throw new Error(`Direct release started legacy operation ${operation.callId}`);
