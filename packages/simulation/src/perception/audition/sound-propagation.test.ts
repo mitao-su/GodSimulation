@@ -1,8 +1,7 @@
-import { AgentIdSchema, type SoundPropagationInput } from "@god-sim/protocol";
+import { AgentIdSchema, relativeDirection, type SoundPropagationInput } from "@god-sim/protocol";
 import { describe, expect, it } from "vitest";
 
 import { testSimulationRulesLock } from "../../testing/simulation-test-fixtures";
-import { relativeDirection } from "./relative-direction";
 import {
   blurSoundPayload,
   calculateReceivedStrength,

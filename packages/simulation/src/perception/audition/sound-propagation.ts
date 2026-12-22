@@ -3,11 +3,10 @@ import {
   type JsonObject,
   type JsonValue,
   type SoundPropagationInput,
+  relativeDirection,
   type SoundPropagationPort,
   type SoundPropagationResult,
 } from "@god-sim/protocol";
-
-import { relativeDirection } from "./relative-direction";
 
 /** 距离衰减与墙/门遮挡衰减全部来自世界锁定的声音规则，不另设备用数值。 */
 export function calculateReceivedStrength(input: SoundPropagationInput): number {

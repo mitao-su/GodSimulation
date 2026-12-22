@@ -108,17 +108,20 @@ export function collectTrajectoryObservations(
   observationsAt: (point: MovementTrajectoryPoint) => readonly NearbyObservation[],
 ): readonly NearbyObservation[] {
   const parsed = MovementTrajectorySchema.parse(trajectory);
-  const merged = new Map<string, NearbyObservation>();
+  const merged = new Map<string, Map<string, NearbyObservation>>();
   for (const point of parsed.points) {
     for (const candidate of observationsAt(point)) {
       const observation = NearbyObservationSchema.parse(candidate);
-      const key = `${observation.category}:${observation.entityId}`;
-      if (!merged.has(key)) merged.set(key, observation);
+      const byEntity = merged.get(observation.category) ?? new Map<string, NearbyObservation>();
+      merged.set(observation.category, byEntity);
+      if (!byEntity.has(observation.entityId)) byEntity.set(observation.entityId, observation);
     }
   }
-  return [...merged.values()].sort(
-    (left, right) =>
-      compareStableIds(left.category, right.category) ||
-      compareStableIds(left.entityId, right.entityId),
-  );
+  return [...merged.values()]
+    .flatMap((byEntity) => [...byEntity.values()])
+    .sort(
+      (left, right) =>
+        compareStableIds(left.category, right.category) ||
+        compareStableIds(left.entityId, right.entityId),
+    );
 }

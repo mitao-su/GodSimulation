@@ -1,11 +1,10 @@
-import type {
-  Coordinate,
-  DirectionProjectionInput,
-  PerceptionDistanceBand,
-  RelativeDirection,
+import {
+  relativeDirection,
+  type Coordinate,
+  type DirectionProjectionInput,
+  type PerceptionDistanceBand,
+  type RelativeDirection,
 } from "@god-sim/protocol";
-
-import { relativeDirection } from "../audition/relative-direction";
 
 /** 360° 视觉的格距，不区分朝向、不做浮点运算。 */
 export function chebyshevDistance(left: Coordinate, right: Coordinate): number {

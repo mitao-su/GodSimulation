@@ -1,6 +1,7 @@
-import type { Coordinate, Facing, RelativeDirection } from "@god-sim/protocol";
+import type { Coordinate, Facing } from "../world/coordinate";
+import type { RelativeDirection } from "./perception-contract";
 
-/** (right, forward) 在接收者自身朝向坐标系中的八个单位候选方向，顺序即选中优先级。 */
+/** (right, forward) 在观察者自身朝向坐标系中的八个单位候选方向，顺序即选中优先级。 */
 const LOCAL_DIRECTIONS: readonly {
   readonly right: number;
   readonly forward: number;
@@ -33,18 +34,18 @@ function toLocal(dx: number, dy: number, facing: Facing): {
 }
 
 /**
- * 把声源相对于接收者的坐标差映射为大致相对方位。
+ * 把目标相对于观察者的坐标差映射为大致相对方位。
  * 只做整数点积比较，不引入浮点角度，保证恢复与回放得到同一结果。
  */
 export function relativeDirection(
-  sourcePosition: Coordinate,
-  receiverPosition: Coordinate,
-  receiverFacing: Facing,
+  targetPosition: Coordinate,
+  observerPosition: Coordinate,
+  observerFacing: Facing,
 ): RelativeDirection {
-  const dx = sourcePosition.x - receiverPosition.x;
-  const dy = sourcePosition.y - receiverPosition.y;
+  const dx = targetPosition.x - observerPosition.x;
+  const dy = targetPosition.y - observerPosition.y;
   if (dx === 0 && dy === 0) return "same_position";
-  const local = toLocal(dx, dy, receiverFacing);
+  const local = toLocal(dx, dy, observerFacing);
   let best = LOCAL_DIRECTIONS[0]!;
   let bestScore = -1;
   for (const candidate of LOCAL_DIRECTIONS) {
