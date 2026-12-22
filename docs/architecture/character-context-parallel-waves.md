@@ -425,7 +425,7 @@ SQLite migration 由 W2-C 独占，不与世界快照共用版本号。
 1. 开工前读 `AGENTS.md`、`PHILOSOPHY.md`、本轨涉及的 TODO 全部条目及约束 70-78、再读本轨卡。
 2. 每个修复和行为变更都有可观察测试；关键测试必须做变异验证并在 PR 描述记录“恢复旧行为后测试确实失败”。
 3. 每个 PR 运行与风险相称的局部检查；轨线最终 PR 和每层 `W<N>-X` 必须执行 `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e`。
-4. 不自行 merge。
+4. 不自行 merge（项目专职架构审查自动化审查通过后合并 PR 的除外）。
 5. 合并冲突只解决本轨所有权内的文件；共享接口与保存格式冲突立即停止并交给当层 owner。
 6. `private/`、`free_model.local`、真实密钥、模型真实响应、`data/` 和 `workspace/` 永不提交。
 
