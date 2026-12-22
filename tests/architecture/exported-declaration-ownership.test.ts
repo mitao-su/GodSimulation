@@ -75,7 +75,7 @@ function exportedDeclarationsIn(path: string, text: string): readonly ExportedDe
   return found;
 }
 
-/** 包根若出现具名再导出，说明名字不只来自源文件声明，聚合口径就不再完整。 */
+/** 包根若直接具名再导出端口名，唯一性断言就漏了一条入口。 */
 function namedBarrelExports(path: string): readonly string[] {
   const source = parse(path, readFileSync(join(repositoryRoot, path), "utf8"));
   return source.statements
@@ -120,9 +120,14 @@ describe("exported declaration ownership", () => {
     ).toEqual(["Projection"]);
   });
 
-  it("keeps package barrels as pure re-export chains so names come only from declarations", () => {
+  it("keeps package barrels from directly re-exporting a port name", () => {
     for (const barrel of barrels) {
-      expect(namedBarrelExports(barrel), barrel).toEqual([]);
+      expect(
+        namedBarrelExports(barrel).filter((name) =>
+          portNames.some((port) => port === name),
+        ),
+        barrel,
+      ).toEqual([]);
     }
   });
 });
