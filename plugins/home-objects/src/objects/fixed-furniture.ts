@@ -44,6 +44,5 @@ export const fixedFurnitureDefinitions = [
   fixedFurniture("counter", "Kitchen counter"),
   fixedFurniture("sink", "Kitchen sink"),
   fixedFurniture("bathtub", "Bathtub", [{ x: 0, y: 0 }, { x: 1, y: 0 }], { x: 1, y: 1 }),
-  fixedFurniture("vanity", "Bathroom vanity"),
   fixedFurniture("washer", "Washing machine"),
 ];
