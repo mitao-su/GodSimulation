@@ -360,6 +360,7 @@ flowchart TB
 - **依赖**：W2-D 算法、W3-A2 路由、W3-A3 熔断、W4-IF 消息接口。
 - **主写**：消费 L1 `speak` 正常完成信号的 simulation 接线、hearing state 新目录和环境声音插件声明；不得重新全局注册或绕过角色挂载 `speak`。
 - **完成责任**：同时关闭阶段 5 中此前延后的声音契约测试和阶段 11 剩余条目。
+- **接口先行项**：`speak` 时长的唯一来源须在接线前定死——新增 `rules.operations.speak.durationTicks`，由 adapter `resolveDuration` 读出并锁进 `ActiveOperation.duration`，说明书同步声明 `fixed`（TODO 约束 87、52/53）；照 `wait` 的 `maxDurationTicks` 先例补消费校验，证明运行时从规则锁读取而非部署配置或散落常量。该契约跨 `plugins/starter-agents`（说明书）、`packages/simulation`（运行时）、`packages/protocol`（字段 Schema）与 `content/rules/default.json`（数值）四包，属轨线级接口先行改动，不得作为单文件修复顺手带上；现状盘点见 `operation-duration-contract.md`。
 
 ### W4-X 上下文、疲惫与听觉集成
 
