@@ -22,7 +22,7 @@ function fixedFurniture(
     initialState: () => ({}),
     resourceId: `modern-pixel.${name}`,
     placement: { kind: "cell", footprint, interactionOffsets: [approach] },
-    movement: { blocksMovement: () => true },
+    collision: { blocksMovement: () => true },
     interactions: [],
     observe: () => ({ status: "solid", summary: displayName, details: {} }),
   };

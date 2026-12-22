@@ -75,6 +75,7 @@ test("runs the semantic move and interaction loop", async ({ page }, testInfo) =
   const runtimeErrors = collectRuntimeErrors(page);
   const agentStatuses = new Set<string>();
   let interactionPose: WorldView["entities"][number] | undefined;
+  const facingBeforeInteraction = new Map<string, string>();
   page.on("websocket", (socket) => {
     if (!socket.url().endsWith("/api/events")) return;
     socket.on("framereceived", ({ payload }) => {
@@ -82,6 +83,7 @@ test("runs the semantic move and interaction loop", async ({ page }, testInfo) =
       for (const entity of view.entities) {
         if (entity.kind !== "agent") continue;
         agentStatuses.add(entity.status);
+        if (interactionPose === undefined) facingBeforeInteraction.set(entity.entityId, entity.facing);
         if (entity.status === "interact_object") interactionPose ??= entity;
       }
     });
@@ -129,7 +131,10 @@ test("runs the semantic move and interaction loop", async ({ page }, testInfo) =
   expect(agentStatuses.has("move")).toBe(true);
   await page.getByRole("button", { name: "放行世界" }).click();
   await expect(page.getByText("Use refrigerator", { exact: true }).first()).toBeVisible();
-  await expect.poll(() => interactionPose).toMatchObject({ position: front, facing: "east" });
+  await expect.poll(() => interactionPose).toMatchObject({ position: front });
+  expect(interactionPose?.facing).toBe(
+    interactionPose ? facingBeforeInteraction.get(interactionPose.entityId) : undefined,
+  );
 
   for (const viewport of [
     { width: 1_280, height: 720 },

@@ -11,7 +11,6 @@ import { ObservationContextSchema } from "@god-sim/plugin-sdk";
 import { isOperationRuntimeCall, type HostedOperationRegistry } from "../execution/operation-runtime";
 import type { PluginRegistry } from "../world/plugin-registry";
 import { projectGameTime } from "../world/game-time";
-import { facingToward } from "../world/facing";
 import type {
   AgentState,
   DecisionRequestState,
@@ -160,21 +159,14 @@ function agentRenderPose(
   const idle = { status: world.mode.toLowerCase(), facing: agent.facing };
   if (world.mode !== "RUNNING" || body.kind !== "operation") return idle;
   const operation = agent.activeOperations.get(body.callId);
-  if (isOperationRuntimeCall(operation)) {
-    if (operation.firstStepState !== "started") return idle;
-    const runtime = registry.getHostedOperation(operation.operationId, operation.hostDefinition);
-    if (runtime?.publicBehavior.kind !== "visible") return idle;
-    if (operation.operationId === "core.move") return { ...idle, status: "move" };
-    if (operation.host.kind === "furniture" || operation.host.kind === "item") {
-      const host = world.objects.get(operation.host.hostEntityId);
-      return {
-        status: "interact_object",
-        facing: (host && facingToward(agent.position, host.position)) ?? agent.facing,
-      };
-    }
-    return idle;
+  if (!isOperationRuntimeCall(operation)) {
+    return { ...idle, status: operation?.plan?.actions[operation.plan.currentActionIndex]?.kind ?? idle.status };
   }
-  return { ...idle, status: operation?.plan?.actions[operation.plan.currentActionIndex]?.kind ?? idle.status };
+  if (operation.firstStepState !== "started") return idle;
+  const runtime = registry.getHostedOperation(operation.operationId, operation.hostDefinition);
+  const declaration = runtime?.publicBehavior;
+  const renderStatus = declaration?.kind === "visible" ? declaration.renderStatus : undefined;
+  return renderStatus ? { ...idle, status: renderStatus } : idle;
 }
 
 type WorldViewRegistry = PluginRegistry & HostedOperationRegistry;

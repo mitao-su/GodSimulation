@@ -18,10 +18,13 @@ test.afterAll(async () => {
 test("rethinks at the urgent threshold and completes toilet use", async ({ page }) => {
   const runtimeErrors = collectRuntimeErrors(page);
   let interactionPose: WorldView["entities"][number] | undefined;
+  let facingBeforeInteraction: string | undefined;
   page.on("websocket", (socket) => {
     if (!socket.url().endsWith("/api/events")) return;
     socket.on("framereceived", ({ payload }) => {
       const view = JSON.parse(payload.toString()) as WorldView;
+      const alice = view.entities.find(({ entityId }) => entityId === "alice");
+      if (interactionPose === undefined && alice) facingBeforeInteraction = alice.facing;
       interactionPose ??= view.entities.find(
         ({ entityId, status }) => entityId === "alice" && status === "interact_object",
       );
@@ -59,7 +62,10 @@ test("rethinks at the urgent threshold and completes toilet use", async ({ page 
   expect(entities.find(({ entityId }) => entityId === "alice")).toMatchObject({ position: front });
   await release.click();
   await expect(page.getByText("Use toilet", { exact: true }).first()).toBeVisible();
-  await expect.poll(() => interactionPose).toMatchObject({ position: front, facing: "east" });
+  await expect.poll(() => interactionPose).toMatchObject({
+    position: front,
+    facing: facingBeforeInteraction,
+  });
   await expect
     .poll(
       async () => {

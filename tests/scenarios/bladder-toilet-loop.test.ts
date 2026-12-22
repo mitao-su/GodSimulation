@@ -56,12 +56,15 @@ describe("bladder and toilet loop", () => {
       engine.tick();
       if (!interactionPose) {
         const pose = aliceView();
-        if (pose?.status === "interact_object") interactionPose = pose;
+        if (pose?.status === "interact_object") {
+          interactionPose = pose;
+          expect(snapshotAgent(engine, "alice").facing).toBe("north");
+        }
       }
     }
 
     expect(interactionPose).toMatchObject({
-      facing: "east", position: front, status: "interact_object",
+      facing: "north", position: front, status: "interact_object",
     });
     expect(completed).toBe(true);
     expect(snapshotObject(engine, "toilet-1").state).toEqual({

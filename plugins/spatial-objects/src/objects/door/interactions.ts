@@ -47,7 +47,7 @@ export const doorOpenInteraction: InteractionDefinition<DoorState> = {
   parametersSchema: noArgumentsSchema,
   resolveDuration: () => ({ kind: "fixed", totalTicks: 3 }),
   eventIgnore: [],
-  publicBehavior: { kind: "visible", label: "opening the door" },
+  publicBehavior: { kind: "visible", label: "opening the door", renderStatus: "interact_object" },
   arbitrationFailureMappings: {},
   domainFailures: [
     {
@@ -118,7 +118,7 @@ export const doorCloseInteraction: InteractionDefinition<DoorState> = {
   parametersSchema: noArgumentsSchema,
   resolveDuration: () => ({ kind: "fixed", totalTicks: 3 }),
   eventIgnore: [],
-  publicBehavior: { kind: "visible", label: "closing the door" },
+  publicBehavior: { kind: "visible", label: "closing the door", renderStatus: "interact_object" },
   arbitrationFailureMappings: {},
   domainFailures: [
     {
@@ -182,7 +182,7 @@ export const doorLockInteraction: InteractionDefinition<DoorState> = {
   parametersSchema: noArgumentsSchema,
   resolveDuration: () => ({ kind: "fixed", totalTicks: 2 }),
   eventIgnore: [],
-  publicBehavior: { kind: "visible", label: "locking the door" },
+  publicBehavior: { kind: "visible", label: "locking the door", renderStatus: "interact_object" },
   arbitrationFailureMappings: {},
   domainFailures: [
     {
@@ -252,7 +252,7 @@ export const doorUnlockInteraction: InteractionDefinition<DoorState> = {
   parametersSchema: noArgumentsSchema,
   resolveDuration: () => ({ kind: "fixed", totalTicks: 2 }),
   eventIgnore: [],
-  publicBehavior: { kind: "visible", label: "unlocking the door" },
+  publicBehavior: { kind: "visible", label: "unlocking the door", renderStatus: "interact_object" },
   arbitrationFailureMappings: {},
   domainFailures: [
     {

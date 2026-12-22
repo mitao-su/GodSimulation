@@ -103,7 +103,7 @@ const fridgeDefinition: ObjectDefinition<FridgeState> = {
       parametersSchema: z.object({}).strict(),
       resolveDuration: () => ({ kind: "fixed", totalTicks: 10 }),
       eventIgnore: [],
-      publicBehavior: { kind: "visible", label: "using the fridge" },
+      publicBehavior: { kind: "visible", label: "using the fridge", renderStatus: "interact_object" },
       arbitrationFailureMappings: {
         resource_claimed: {
           failureCode: "occupied",
@@ -235,7 +235,7 @@ const fridgeDefinition: ObjectDefinition<FridgeState> = {
         totalTicks: state.holder === null ? 10 : 20,
       }),
       eventIgnore: [],
-      publicBehavior: { kind: "visible", label: "stocking the fridge" },
+      publicBehavior: { kind: "visible", label: "stocking the fridge", renderStatus: "interact_object" },
       arbitrationFailureMappings: {
         resource_claimed: {
           failureCode: "occupied",
@@ -328,7 +328,7 @@ const fridgeDefinition: ObjectDefinition<FridgeState> = {
         totalTicks: parameters.mode === "turbo" ? 4 : 8,
       }),
       eventIgnore: [],
-      publicBehavior: { kind: "visible", label: "configuring the fridge" },
+      publicBehavior: { kind: "visible", label: "configuring the fridge", renderStatus: "interact_object" },
       arbitrationFailureMappings: {},
       domainFailures: [
         {

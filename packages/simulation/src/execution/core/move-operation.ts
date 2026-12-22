@@ -240,7 +240,7 @@ export function createMoveOperation(): RegisteredOperation {
     ownerPluginId: null,
     taskSlots: ["BODY"],
     eventIgnore: [],
-    publicBehavior: { kind: "visible", label: "moving" },
+    publicBehavior: { kind: "visible", label: "moving", renderStatus: "move" },
     arbitrationFailureMappings: {},
     domainFailures: [
       { code: "unknown_target", summary: "Movement target does not exist" },

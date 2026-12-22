@@ -13,6 +13,7 @@ import {
 import {
   assertHostedOperationContract,
   mapOperationArbitrationFailure,
+  PublicBehaviorDeclarationSchema,
   OperationStartResultSchema,
   OperationTerminalProposalSchema,
   OperationTickResultSchema,
@@ -792,6 +793,30 @@ describe("hosted operation SDK contract", () => {
       receipt ?? {},
     );
     expect(acknowledged).toEqual({ delivered: true });
+  });
+
+  it("only accepts declared stable render statuses on visible public behavior", () => {
+    expect(
+      PublicBehaviorDeclarationSchema.parse({
+        kind: "visible",
+        label: "moving",
+        renderStatus: "move",
+      }),
+    ).toEqual({ kind: "visible", label: "moving", renderStatus: "move" });
+    expect(PublicBehaviorDeclarationSchema.parse({ kind: "visible", label: "waiting" })).toEqual({
+      kind: "visible",
+      label: "waiting",
+    });
+    expect(
+      PublicBehaviorDeclarationSchema.safeParse({
+        kind: "visible",
+        label: "dancing",
+        renderStatus: "dancing",
+      }).success,
+    ).toBe(false);
+    expect(
+      PublicBehaviorDeclarationSchema.safeParse({ kind: "hidden", renderStatus: "move" }).success,
+    ).toBe(false);
   });
 
   it("validates object capabilities independently from category tags", () => {

@@ -66,7 +66,7 @@ export const useRefrigeratorInteraction: InteractionDefinition<RefrigeratorState
   parametersSchema: noArgumentsSchema,
   resolveDuration: () => ({ kind: "fixed", totalTicks: 30 }),
   eventIgnore: [],
-  publicBehavior: { kind: "visible", label: "using the refrigerator" },
+  publicBehavior: { kind: "visible", label: "using the refrigerator", renderStatus: "interact_object" },
   arbitrationFailureMappings: {
     resource_claimed: {
       failureCode: "occupied",

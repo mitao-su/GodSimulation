@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   AgentIdSchema,
+  AgentRenderStatusSchema,
   CanonicalTaskTracksSchema,
   EntityIdSchema,
   JsonObjectSchema,
@@ -52,6 +53,8 @@ export const PublicBehaviorDeclarationSchema = z.discriminatedUnion("kind", [
     .object({
       kind: z.literal("visible"),
       label: z.string().min(1).max(160),
+      /** 声明给视图层的稳定渲染状态码；不声明时视图只展示权威静止状态。 */
+      renderStatus: AgentRenderStatusSchema.optional(),
     })
     .strict(),
 ]);
