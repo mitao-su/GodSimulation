@@ -125,8 +125,14 @@ function required(values: Readonly<Record<string, string>>, key: string): string
   return value;
 }
 
-function completionEndpoint(baseUrl: string): string {
-  const url = new URL(baseUrl);
+function completionEndpoint(baseUrl: string, source: string): string {
+  let url: URL;
+  try {
+    url = new URL(baseUrl);
+  } catch (error) {
+    // 配置入口的错误要能直接定位到键名和文件，不把裸 TypeError 抛给调用方。
+    throw new Error(`Invalid BASE_URL in ${source}`, { cause: error });
+  }
   let path = url.pathname.replace(/\/+$/u, "");
   if (url.hostname === "openrouter.ai" && path === "/api") {
     path = "/api/v1";
@@ -162,7 +168,7 @@ async function loadDecisionProvider(
   const values = parseEnvFile(contents);
   const apiKey = required(values, "API_KEY");
   const model: ModelConfig = {
-    endpoint: completionEndpoint(required(values, "BASE_URL")),
+    endpoint: completionEndpoint(required(values, "BASE_URL"), source),
     apiKey,
     model: required(values, "MODEL"),
     timeoutMs: parseInteger("MODEL_TIMEOUT_MS", values.MODEL_TIMEOUT_MS, 120_000),

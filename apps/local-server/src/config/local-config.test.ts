@@ -70,6 +70,23 @@ describe("local configuration", () => {
     });
   });
 
+  it("reports the config file and key when BASE_URL is not a valid URL", async () => {
+    const projectRoot = await projectDirectory();
+    await writeFile(
+      join(projectRoot, "free_model.local"),
+      [
+        "BASE_URL=not-a-url",
+        "API_KEY=test-secret-value",
+        "MODEL=free/example",
+      ].join("\n"),
+      "utf8",
+    );
+
+    await expect(loadLocalConfig({ projectRoot, environment: {} })).rejects.toThrow(
+      `Invalid BASE_URL in ${join(projectRoot, "free_model.local")}`,
+    );
+  });
+
   it("supports deterministic fixed mode without a model key file", async () => {
     const projectRoot = await projectDirectory();
     const config = await loadLocalConfig({
