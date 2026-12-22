@@ -11,6 +11,11 @@ import {
 } from "@god-sim/protocol";
 import { operationParametersJsonSchema } from "@god-sim/plugin-sdk";
 
+import {
+  ClothingTransitionFailureCodeSchema,
+  type ClothingTransitionFailureCode,
+} from "./clothing-transition";
+
 /** 三个角色自身衣物 operation；梳妆台化妆由家具宿主另行声明。 */
 export const ClothingOperationIds = ["core.wear", "core.undress", "core.adjust_clothing"] as const;
 
@@ -33,8 +38,9 @@ export function buildClothingOperationManual(
   displayName: string,
   summary: string,
   argumentsSchema: z.ZodType,
-  failureCodes: readonly string[],
+  failureCodes: readonly ClothingTransitionFailureCode[],
 ): OperationManual {
+  const codes = ClothingTransitionFailureCodeSchema.array().parse(failureCodes);
   return OperationManualSchema.parse({
     operationId,
     displayName,
@@ -43,7 +49,7 @@ export function buildClothingOperationManual(
     parametersSchema: operationParametersJsonSchema(argumentsSchema),
     target: { kind: "none" },
     duration: { kind: "indeterminate" },
-    worldPreconditions: failureCodes.map((failureCode) => ({
+    worldPreconditions: codes.map((failureCode) => ({
       failureCode,
       description: `Declared domain failure ${failureCode}.`,
     })),
