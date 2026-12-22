@@ -1,4 +1,5 @@
 import {
+  compareStableIds,
   JsonValueSchema,
   WorldSnapshotCurrentSchema,
   type EventId,
@@ -14,7 +15,7 @@ import {
 
 function serializeWorldState(world: WorldState): JsonValue {
   const pendingOperationTerminations = [...(world.pendingOperationTerminations?.entries() ?? [])]
-    .sort(([left], [right]) => left.localeCompare(right))
+    .sort(([left], [right]) => compareStableIds(left, right))
     .map(([callId, pending]) => ({
       ...pending,
       callId,
@@ -34,30 +35,30 @@ function serializeWorldState(world: WorldState): JsonValue {
     randomState: world.randomState,
     map: world.map,
     agents: [...world.agents.values()]
-      .sort((left, right) => left.id.localeCompare(right.id))
+      .sort((left, right) => compareStableIds(left.id, right.id))
       .map((agent) => ({
         ...agent,
         activeOperations: [...agent.activeOperations.values()]
-          .sort((left, right) => left.callId.localeCompare(right.callId))
+          .sort((left, right) => compareStableIds(left.callId, right.callId))
           .map((operation) => operation),
         knowledge: {
           zoneId: agent.knowledge.zoneId,
           objects: [...agent.knowledge.objects.values()].sort((left, right) =>
-            left.entityId.localeCompare(right.entityId),
+            compareStableIds(left.entityId, right.entityId),
           ),
           agents: [...agent.knowledge.agents.values()].sort((left, right) =>
-            left.agentId.localeCompare(right.agentId),
+            compareStableIds(left.agentId, right.agentId),
           ),
           visibleEntityIds: [...agent.knowledge.visibleEntityIds].sort((left, right) =>
-            left.localeCompare(right),
+            compareStableIds(left, right),
           ),
           knownTraversalBlockers: [...agent.knowledge.knownTraversalBlockers.values()].sort(
-            (left, right) => left.entityId.localeCompare(right.entityId),
+            (left, right) => compareStableIds(left.entityId, right.entityId),
           ),
         },
       })),
     objects: [...world.objects.values()].sort((left, right) =>
-      left.id.localeCompare(right.id),
+      compareStableIds(left.id, right.id),
     ),
     decisionCycle:
       world.decisionCycle === null
@@ -67,13 +68,13 @@ function serializeWorldState(world: WorldState): JsonValue {
             baseWorldVersion: world.decisionCycle.baseWorldVersion,
             requestedAgentIds: world.decisionCycle.requestedAgentIds,
             requests: [...world.decisionCycle.requests.entries()]
-              .sort(([left], [right]) => left.localeCompare(right))
+              .sort(([left], [right]) => compareStableIds(left, right))
               .map(([agentId, request]) => ({ agentId, ...request })),
           },
     technicalFailure: world.technicalFailure,
     pendingOperationTerminations,
     terminalOperationCallIds: [...(world.terminalOperationCallIds ?? [])].sort((left, right) =>
-      left.localeCompare(right),
+      compareStableIds(left, right),
     ),
   });
 }
@@ -105,9 +106,9 @@ function collectCausalEventIds(world: WorldState): readonly EventId[] {
       const leftSequence = eventSequenceInWorld(world.id, left);
       const rightSequence = eventSequenceInWorld(world.id, right);
       if (leftSequence === null || rightSequence === null) {
-        return left.localeCompare(right);
+        return compareStableIds(left, right);
       }
-      return leftSequence - rightSequence || left.localeCompare(right);
+      return leftSequence - rightSequence || compareStableIds(left, right);
     });
 }
 

@@ -4,6 +4,7 @@ import {
   AgentIdSchema,
   BodySensationSchema,
   CanonicalTaskTracksSchema,
+  compareStableIds,
   CoordinateSchema,
   DecisionCycleIdSchema,
   DecisionIdentitySchema,
@@ -573,7 +574,7 @@ function canonicalJson(value: JsonValue): JsonValue {
   if (typeof value !== "object" || value === null) return value;
   return Object.fromEntries(
     Object.entries(value)
-      .sort(([left], [right]) => left.localeCompare(right))
+      .sort(([left], [right]) => compareStableIds(left, right))
       .map(([key, entry]) => [key, canonicalJson(entry)]),
   );
 }
