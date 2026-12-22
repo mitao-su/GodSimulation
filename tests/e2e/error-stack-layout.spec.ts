@@ -36,9 +36,16 @@ function stageMarkup(includeControls: boolean, includeMapError: boolean): string
   `;
 }
 
-async function renderStage(page: Page, includeControls: boolean, includeMapError: boolean): Promise<void> {
+async function renderStage(
+  page: Page,
+  includeControls: boolean,
+  includeMapError: boolean,
+  extraCss = "",
+): Promise<void> {
   const css = await readFile(fileURLToPath(appCss), "utf8");
-  await page.setContent(`<style>${css}</style>${stageMarkup(includeControls, includeMapError)}`);
+  await page.setContent(
+    `<style>${css}</style><style>${extraCss}</style>${stageMarkup(includeControls, includeMapError)}`,
+  );
 }
 
 async function overlappingPairs(page: Page): Promise<string[]> {
@@ -71,4 +78,13 @@ test("地图渲染失败时右下浮层两两不交叠", async ({ page }) => {
   await renderStage(page, false, true);
 
   expect(await overlappingPairs(page)).toEqual([]);
+});
+
+test("缩放控件变高时错误栈按让位契约自动跟随", async ({ page }) => {
+  await renderStage(page, true, false, ".world-stage { --stage-control-height: 80px; }");
+
+  expect(await overlappingPairs(page)).toEqual([]);
+  expect(
+    await page.locator(".world-map__controls").evaluate((element) => element.getBoundingClientRect().height),
+  ).toBe(80);
 });
