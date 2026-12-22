@@ -4,6 +4,7 @@ import {
   AgentIdSchema,
   AgentRenderStatusSchema,
   CanonicalTaskTracksSchema,
+  EffectPermissionSchema,
   EntityIdSchema,
   JsonObjectSchema,
   OperationArbitrationFailureReasonCodeSchema,
@@ -21,6 +22,7 @@ import {
   type OperationDomainFailure,
   type OperationDomainFailureCode,
   type OperationDuration,
+  type EffectPermission,
   type OperationDurationDeclaration,
   type OperationId,
   type OperationManual,
@@ -107,6 +109,8 @@ export interface OperationContract<
   Context,
   Arguments extends JsonObject = JsonObject,
 > {
+  /** 封闭的效果写权限声明；缺失表示不授予任何写权限。 */
+  readonly permissions?: readonly EffectPermission[] | undefined;
   readonly taskSlots: readonly TaskTrack[];
   readonly parametersSchema: z.ZodType<Arguments>;
   readonly eventIgnore: readonly OperationEventIgnoreRule[];
@@ -265,6 +269,8 @@ export interface HostOperationContract<
   readonly manual: OperationManual;
   readonly target: OperationTargetRequirement;
   readonly duration: OperationDurationDeclaration;
+  /** 宿主 operation 的效果写权限声明；缺失表示不授予任何写权限。 */
+  readonly permissions?: readonly EffectPermission[] | undefined;
   readonly taskSlots: readonly TaskTrack[];
   readonly parametersSchema: z.ZodType<Arguments>;
   readonly eventIgnore: readonly OperationEventIgnoreRule[];
@@ -302,6 +308,7 @@ export interface HostedOperationDefinition<
 }
 
 interface UnknownOperationContract {
+  readonly permissions?: unknown;
   readonly taskSlots?: unknown;
   readonly parametersSchema?: unknown;
   readonly eventIgnore?: unknown;
@@ -468,6 +475,7 @@ export function assertOperationContract(
   label: string,
   definition: UnknownOperationContract,
 ): void {
+  z.array(EffectPermissionSchema).parse(definition.permissions ?? []);
   CanonicalTaskTracksSchema.parse(definition.taskSlots);
   if (!isZodSchema(definition.parametersSchema)) {
     throw new Error(label + " requires a parameter schema");
@@ -655,6 +663,7 @@ export function assertHostedOperationContract(
   const manual = OperationManualSchema.parse(definition.manual);
   const target = OperationTargetRequirementSchema.parse(definition.target);
   const duration = OperationDurationDeclarationSchema.parse(definition.duration);
+  z.array(EffectPermissionSchema).parse(definition.permissions ?? []);
   const taskSlots = CanonicalTaskTracksSchema.parse(definition.taskSlots);
 
   if (!isZodSchema(definition.parametersSchema)) {

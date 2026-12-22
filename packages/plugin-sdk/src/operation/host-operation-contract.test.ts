@@ -22,6 +22,7 @@ import {
   validateOperationStateTransition,
   type HostedOperationDefinition,
 } from "./operation-contract";
+import { bindHostedInteractionDefinition } from "../object/object-interaction";
 import type { AgentDefinition } from "../agent/agent-definition";
 import { AgentOperationDefinitionSchema } from "../agent/agent-operation";
 import { ObjectCapabilitiesSchema } from "../object/object-definition";
@@ -817,6 +818,51 @@ describe("hosted operation SDK contract", () => {
     expect(
       PublicBehaviorDeclarationSchema.safeParse({ kind: "hidden", renderStatus: "move" }).success,
     ).toBe(false);
+  });
+
+  it("validates the closed effect permission declaration on hosted contracts", () => {
+    expect(() =>
+      assertHostedOperationContract("Permitted read", {
+        ...hostedDefinition,
+        permissions: ["body_facts_write"],
+      }),
+    ).not.toThrow();
+    expect(() =>
+      assertHostedOperationContract("Unknown permission", {
+        ...hostedDefinition,
+        permissions: ["everything"],
+      }),
+    ).toThrow();
+    expect(() =>
+      assertHostedOperationContract("Non-array permission", {
+        ...hostedDefinition,
+        permissions: "body_facts_write",
+      }),
+    ).toThrow();
+  });
+
+  it("normalizes missing object interaction permissions to an empty declaration", () => {
+    const interaction = {
+      id: "use",
+      displayName: "Use",
+      trigger: "active_command",
+      manual,
+      target: manual.target,
+      duration: manual.duration,
+      taskSlots: manual.taskSlots,
+      parametersSchema,
+      eventIgnore: [],
+      publicBehavior: { kind: "hidden" },
+      domainFailures: [],
+      arbitrationFailureMappings: {},
+      resultSchema: z.object({}).strict(),
+      resolveDuration: () => ({ kind: "indeterminate" }),
+      complete: () => ({ effects: [] }),
+      fail: () => ({ effects: [] }),
+      cancel: () => ({ effects: [] }),
+      fuse: () => null,
+    } as never;
+    expect(bindHostedInteractionDefinition(interaction).permissions).toEqual([]);
   });
 
   it("validates object capabilities independently from category tags", () => {

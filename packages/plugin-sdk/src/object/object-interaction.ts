@@ -158,6 +158,7 @@ export function bindHostedInteractionDefinition<
     manual: interaction.manual,
     target: interaction.target,
     duration: interaction.duration,
+    permissions: interaction.permissions ?? [],
     taskSlots: interaction.taskSlots,
     parametersSchema: interaction.parametersSchema,
     eventIgnore: interaction.eventIgnore,
