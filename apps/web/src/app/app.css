@@ -581,7 +581,7 @@ input:focus-visible {
   position: absolute;
   z-index: 4;
   right: 12px;
-  bottom: 14px;
+  bottom: 62px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
