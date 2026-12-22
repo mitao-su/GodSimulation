@@ -335,6 +335,25 @@ describe("director workbench", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
+  it("marks a disconnected view as stale with neutral transport wording", () => {
+    const client = new FakeWorldClient(view("THINKING", "pending"));
+    render(<App client={client} />);
+
+    act(() => client.emitError("视图连接已断开，正在重连"));
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("世界视图传输异常：视图连接已断开，正在重连");
+    expect(alert).not.toHaveTextContent("协议错误");
+    expect(document.querySelector(".world-stage")).toHaveAttribute("data-stale", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("视图可能已过期");
+
+    act(() => client.emitView(view("RUNNING", "pending")));
+
+    expect(document.querySelector(".world-stage")).not.toHaveAttribute("data-stale");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("keeps both command and transport errors visible in one stack", async () => {
     const client = new FakeWorldClient(view("READY_FOR_RELEASE", "ready"));
     client.failCommands("世界命令提交失败（HTTP 500）");

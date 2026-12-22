@@ -46,6 +46,10 @@ class FakeSocket {
   receiveRaw(data: string): void {
     this.onmessage?.({ data });
   }
+
+  fireClose(): void {
+    this.onclose?.();
+  }
 }
 
 describe("WorldClient", () => {
@@ -99,6 +103,26 @@ describe("WorldClient", () => {
     expect(errors).toEqual(["世界视图消息不是合法 JSON", "世界视图协议不匹配"]);
     expect(received).toEqual([view()]);
     client.disconnect();
+  });
+
+  it("reports an unexpected socket close instead of silently retrying", () => {
+    let socket: FakeSocket | null = null;
+    const client = new WorldClient({
+      locationHref: "http://127.0.0.1:5173/",
+      webSocketFactory(url) {
+        socket = new FakeSocket(url);
+        return socket;
+      },
+      fetchImplementation: vi.fn(),
+    });
+    const errors: string[] = [];
+    client.subscribeErrors((message) => errors.push(message));
+
+    client.connect();
+    (socket as FakeSocket | null)?.fireClose();
+    client.disconnect();
+
+    expect(errors).toEqual(["视图连接已断开，正在重连"]);
   });
 
   it("posts parsed commands to the local command endpoint", async () => {

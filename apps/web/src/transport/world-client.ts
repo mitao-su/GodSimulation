@@ -114,6 +114,7 @@ export class WorldClient implements WorldClientPort {
     socket.onclose = () => {
       if (this.#socket === socket) this.#socket = null;
       if (!this.#connected) return;
+      this.#reportError("视图连接已断开，正在重连");
       this.#reconnectTimer = setTimeout(() => {
         this.#reconnectTimer = null;
         this.#openSocket();
