@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  compareStableIds,
   JsonObjectSchema,
   TaskOptionSchema,
   type AgentId,
@@ -68,7 +69,7 @@ export function legacyTaskOptionsFor(
 
   add("core.wait", {}, "wait");
   for (const known of [...agent.knowledge.objects.values()].sort((left, right) =>
-    left.entityId.localeCompare(right.entityId),
+    compareStableIds(left.entityId, right.entityId),
   )) {
     const object = world.objects.get(known.entityId as EntityId);
     if (!object) continue;
@@ -84,7 +85,7 @@ export function legacyTaskOptionsFor(
     }
     const operationPrefix = `object.${object.definitionId}.`;
     for (const operation of [...registry.operations.values()].sort((left, right) =>
-      left.id.localeCompare(right.id),
+      compareStableIds(left.id, right.id),
     )) {
       if (!operation.id.startsWith(operationPrefix)) continue;
       const interactionId = operation.id.slice(operationPrefix.length);

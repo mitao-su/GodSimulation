@@ -1,3 +1,4 @@
+import { compareStableIds } from "@god-sim/protocol";
 import type { AgentId, EntityId } from "@god-sim/protocol";
 
 import { nextDeterministicRandom } from "../world/deterministic-random";
@@ -34,10 +35,10 @@ export interface ArbitrationResult {
 function canonicalIntentOrder(left: InteractionIntent, right: InteractionIntent): number {
   return (
     left.arrivalTick - right.arrivalTick ||
-    left.entityId.localeCompare(right.entityId) ||
-    left.agentId.localeCompare(right.agentId) ||
-    left.interactionId.localeCompare(right.interactionId) ||
-    left.intentId.localeCompare(right.intentId)
+    compareStableIds(left.entityId, right.entityId) ||
+    compareStableIds(left.agentId, right.agentId) ||
+    compareStableIds(left.interactionId, right.interactionId) ||
+    compareStableIds(left.intentId, right.intentId)
   );
 }
 
@@ -57,7 +58,7 @@ export function arbitrateInteractionBatch(
   const records: ArbitrationRecord[] = [];
 
   for (const [entityId, unsortedGroup] of [...byEntity.entries()].sort(([left], [right]) =>
-    left.localeCompare(right),
+    compareStableIds(left, right),
   )) {
     const group = [...unsortedGroup].sort(canonicalIntentOrder);
     const first = group[0];
@@ -89,6 +90,6 @@ export function arbitrateInteractionBatch(
     });
   }
 
-  decisions.sort((left, right) => left.intentId.localeCompare(right.intentId));
+  decisions.sort((left, right) => compareStableIds(left.intentId, right.intentId));
   return { decisions, records, randomState };
 }
