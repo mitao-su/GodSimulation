@@ -26,7 +26,8 @@ function definitionKey(definition: ItemInstance["definition"]): string {
   return `${definition.definitionId}@${definition.version}`;
 }
 
-function capacityUnitsFor(
+/** 单件占用 × 数量的唯一计算口；容量键格式只在这里维护。 */
+export function capacityUnitsFor(
   state: ItemAppearanceRuntimeState,
   item: ItemInstance,
 ): number {
