@@ -39,8 +39,8 @@
 - 每层先合一个 `W<N>-IF` 公共接口 PR。它只放跨轨类型、Schema、窄接口和尚未被调用的接线位，不放业务行为。
 - `W<N>-IF` 中涉及世界快照的部分只定义独立字段 Schema 和序列化端口，不提前改线上快照版本。由同一保存格式 owner 在本层各实现轨合入后一次性接入快照、升级版本并补迁移。
 - 由于工作区包禁止深路径导入，`W<N>-IF` 必须同时补齐这些公共契约所需的包根导出。实现轨不得再次改同一公共契约；普通实现导出能留到 `W<N>-X` 就留到收口，确因本轨 app 接线需要时只追加自己的最小导出。
-- 接口 PR 合入后，各实现轨从新的 `origin/main` 分支并行开工；不得从未合入的上游分支切出。
-- 一层最多同时运行 4 条实现轨。某条大轨拆成多个 PR 时，后一个 PR 只能从前一个已合入的 `main` 开始；其他独立轨继续并行，不等它。
+- 接口 PR 合入后，各实现轨从新的 `origin/work` 分支并行开工；不得从未合入的上游分支切出。`work` 暂代集成分支（`main` 保持冻结），所有 PR 的 base 均为 `work`。
+- 一层最多同时运行 4 条实现轨。某条大轨拆成多个 PR 时，后一个 PR 只能从前一个已合入的 `work` 开始；其他独立轨继续并行，不等它。
 - 各实现轨合入后，用一个小型 `W<N>-X` PR 只做跨轨接线、桶导出和跨模块契约测试；不得借集成 PR 偷塞新功能。
 
 ### 2.2 分支与 worktree
@@ -48,7 +48,7 @@
 - 接口分支：`wave<N>/w<N>if-<slug>`。
 - 实现分支：`wave<N>/w<N><track>-<slug>`；拆分 PR 用 `-p1`、`-p2`。
 - 集成分支：`wave<N>/w<N>x-integration`。
-- 每个 agent 固定使用自己的 `name` 建造 worktree `.worktree/<name>`（见 AGENTS.md §5）；一个 worktree 同时只服务一条分支。PR 合入后若继续下一片，删除旧 worktree，再从最新 `origin/main` 建新分支。
+- 每个 agent 固定使用自己的 `name` 建造 worktree `.worktree/<name>`（见 AGENTS.md §5）；一个 worktree 同时只服务一条分支。PR 合入后若继续下一片，删除旧 worktree，再从最新 `origin/work` 建新分支。
 
 ### 2.3 TODO 勾选
 
@@ -217,7 +217,7 @@ flowchart TB
 ### W5-IF 记忆 IPC 公共协议（门禁后置）
 
 - **协议 PR**：PR #14（最新提交 `684e498`）已定义 worker/host memory IPC 的请求、结果、身份锁、`requestReceiptSequence`、`resultReceiptSequence`、ack disposition、锁和未实现技术阻塞；局部 protocol lint/typecheck/test 已通过。
-- **当前门禁**：W5-IF 依赖 W4-X 合入后再合入 `main`。在此之前不得派发睡眠状态机、整理落库或 `recall` 运行时实现；不得把 SQLite 状态复制进模拟进程。
+- **当前门禁**：W5-IF 依赖 W4-X 合入后再合入 `work`。在此之前不得派发睡眠状态机、整理落库或 `recall` 运行时实现；不得把 SQLite 状态复制进模拟进程。
 - **保存边界**：请求必须在 Event + Snapshot 检查点之后发出；host 先持久化事实，worker 只在当前 `worldTick` 按接收序应用结果；冻结期间排队，调用被替换后的迟到结果只记 stale 审计。
 
 ---
@@ -230,7 +230,7 @@ flowchart TB
 - 一次性定义 L2 所需快照字段片段和序列化端口，但不改线上快照版本；提交该 PR 的 W2-A agent 也是 W2-X 保存格式 owner。
 - 本 PR 补齐上述公共契约的包根导出；后续实现轨不得漂移 W2-B/W2-D 已开始消费的接口。
 - W2-B 只能依赖公开外观读取接口，不能读取 W2-A 私有状态。
-- **当前状态**：工作分支 `wave2/w2if-item-perception-contracts` 基于 `ce639b4` 的接口草案正在审查；它早于 W1-X 合入启动，故必须 rebase 到 W1-X 合入后的 `main`，解决仅限本轨所有权的冲突并重新验证后方可创建/更新 PR。W2-A/B/D 不得基于该未合入分支开工。
+- **当前状态**：工作分支 `wave2/w2if-item-perception-contracts` 基于 `ce639b4` 的接口草案正在审查；它早于 W1-X 合入启动，故必须 rebase 到 W1-X 合入后的 `work`，解决仅限本轨所有权的冲突并重新验证后方可创建/更新 PR。W2-A/B/D 不得基于该未合入分支开工。
 
 ### W2-A 最小物品内核与角色外观
 
@@ -370,7 +370,7 @@ flowchart TB
 
 ## 9. ⚠️ 第五层开工前讨论门禁（L5）
 
-讨论结论已写回并形成 W5-IF PR #14（最新提交 `e81656f`；包含 `684e498` 协议主体及三项 guard 修复），但 PR 必须等待 W4-X 合入后才能进入 `main`。结论如下：
+讨论结论已写回并形成 W5-IF PR #14（最新提交 `e81656f`；包含 `684e498` 协议主体及三项 guard 修复），但 PR 必须等待 W4-X 合入后才能进入 `work`。结论如下：
 
 1. simulation-worker 使用现有 `child_process.fork` IPC；不新增 TCP 端口。
 2. 重要状态先提交 Event + Snapshot 检查点，再发 memory request；host 只持久化事实与审计，不裁决 WorldState。

@@ -12,8 +12,8 @@
 
 1. **所有 agent 的修改只允许发生在自己 `name` 的 worktree `.worktree/<name>` 内**，禁止直接修改仓库主工作树；`name` 同时用于 worktree 目录名与留言板署名（见 §5.1）。
 2. **协作沟通只走根目录只读留言板 `BOARD.md`**：只可读取，禁止直接编辑、覆盖或删除；追加内容只能调用工具 `add`：`pnpm board add "name：content"`（见 §5.1）。
-3. **新功能必须从最新 `main` 切新分支**，禁止在 main 或过期分支上直接施工。
-4. **每完成一个功能必须规范提 PR 并等待合入**，不自 merge、不堆未审分支。唯一例外：项目专职架构审查自动化（`god-sim-arch-reviewer`）在审查通过且无阻断项时，可自主决定合并 PR；其他 agent 仍不得自行 merge。
+3. **本仓库暂不以 `main` 为集成分支：`main` 保持不动，`work` 暂代主分支。新功能必须从最新 `work` 切新分支**，禁止在 `main`、`work` 或过期分支上直接施工。
+4. **每完成一个功能必须向 `work` 规范提 PR 并等待合入**，不自 merge、不堆未审分支。唯一例外：项目专职架构审查自动化（`god-sim-arch-reviewer`）在审查通过且无阻断项时，可自主决定合并 PR；其他 agent 仍不得自行 merge。
 
 ---
 
@@ -114,12 +114,13 @@ export GH_TOKEN=$(echo -e "protocol=https\nhost=github.com\n" | git credential f
 
 - 每个 agent 必须有一个固定、唯一的 `name`（仅含字母、数字与 `._-`，以字母或数字开头，例如 `alice`、`codex-2`）。`name` 同时是 worktree 目录名和留言板署名。
 - **所有 agent 的修改（编辑文件、生成产物、提交）都必须发生在自己的 worktree `.worktree/<name>` 内。** 禁止直接修改仓库主工作树；禁止进入或改动其他 agent 的 `.worktree/<other>`；发现别人的改动不要 reset / checkout / 覆盖，停下来在留言板留言报告。
-- 一个 agent 同一时间只在自己的 worktree 里服务一条分支。PR 合入后继续下一片时，先移除旧 worktree，再从最新 `origin/main` 重建同名 worktree 与新分支。`.worktree/` 已被 `.gitignore` 忽略，不入库。
+- 一个 agent 同一时间只在自己的 worktree 里服务一条分支。PR 合入后继续下一片时，先移除旧 worktree，再从最新 `origin/work` 重建同名 worktree 与新分支。`.worktree/` 已被 `.gitignore` 忽略，不入库。
+- 当前集成分支是 `work`（`main` 暂冻结，不向 `main` 提 PR 或合并）；所有 PR 的 base 分支均为 `work`。
 
 ```bash
-# 在主工作树根执行：同步 main，并为自己的 name 建 worktree（分支命名仍按 Wave 编排）
+# 在主工作树根执行：同步 work，并为自己的 name 建 worktree（分支命名仍按 Wave 编排）
 git fetch origin && git pull
-git worktree add .worktree/<name> -b <branch> origin/main
+git worktree add .worktree/<name> -b <branch> origin/work
 
 # 施工目录即 .worktree/<name>；进入后按需执行 pnpm install 安装依赖。
 ```
@@ -142,9 +143,9 @@ node scripts/board.mjs add "name：content"
 
 ### 5.2 三层纪律
 
-1. **接口先行**：每层启动时先把跨轨引用的类型/接口骨架以最小 PR 合入 main，各 worktree 随即 rebase。骨架只含类型、Schema、空实现，不含行为逻辑。
+1. **接口先行**：每层启动时先把跨轨引用的类型/接口骨架以最小 PR 合入 `work`，各 worktree 随即 rebase。骨架只含类型、Schema、空实现，不含行为逻辑。
 2. **文件所有权**：严格按 Wave 编排中轨线卡的「主写 / 只读 / 禁碰」执行。`packages/protocol`、`packages/simulation` 是冲突高发区；桶文件 `index.ts` 的导出追加冲突留到层末合并统一整理。**快照 schema 每层只有唯一 owner，版本号每层只升一次。**
-3. **层末汇合**：轨线完成 → 提 PR → 全量验证绿 → 合入 main → 合并人在 TODO 勾选对应条目（TODO 维护规则：只有验收测试证明完成才许勾选）→ 下一层从合并后的 main 切出。**禁止基于未合并的上游分支开工。**
+3. **层末汇合**：轨线完成 → 提 PR（base `work`）→ 全量验证绿 → 合入 `work` → 合并人在 TODO 勾选对应条目（TODO 维护规则：只有验收测试证明完成才许勾选）→ 下一层从合并后的 `work` 切出。**禁止基于未合并的上游分支开工。**
 
 - 一个 agent / 一条轨线 = 自己的 worktree（`.worktree/<name>`）= 一条分支 = 最终一个 PR。不串轨、不带私货。
 - 开工先读：本文件 → `PHILOSOPHY.md` → TODO 对应阶段 → Wave 编排中你的轨线卡；动工前先读根目录 `BOARD.md` 了解其他 agent 的最新留言。
@@ -207,7 +208,7 @@ node scripts/board.mjs add "name：content"
 - [ ] 逐条确认约束 70-78 中哪些影响自己这一轨，并在开工前写进自己的实现方案（这些是新契约，与旧代码现状不一致，不复述在本文件里）
 - [ ] 已确认自己的 `name`，所有修改只在 `.worktree/<name>` 内进行（未直接改主工作树；worktree 见 §5.1）
 - [ ] 已读根目录 `BOARD.md`；需要留言时只用 `pnpm board add "name：content"` 追加，不直接编辑留言板
-- [ ] worktree 从最新 main 切出，已 rebase 当层接口先行 PR
+- [ ] worktree 从最新 `origin/work` 切出，PR base 为 `work`，已 rebase 当层接口先行 PR
 - [ ] 确认自己的文件所有权范围与快照 schema owner
 - [ ] 修复带测试 + 关键测试变异验证
 - [ ] PR 前全量验证五件套，结果写入 PR 描述

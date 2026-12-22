@@ -6,21 +6,21 @@
 
 ## 派发顺序
 
-TODO、Wave、AGENTS.md 和提示词文档基线已合入 `main`；下面所有施工分支都从包含这份基线的最新 `origin/main` 创建。
+TODO、Wave、AGENTS.md 和提示词文档基线已合入 `main`；下面所有施工分支都从包含这份基线的最新 `origin/work` 创建（`work` 暂代集成分支，`main` 保持冻结，所有 PR 的 base 均为 `work`）。
 
 1. W1-A-P1/P2、W1-B-P1/P2、W1-D、direct `core.move` execution 修复（PR #11）、W1-C（PR #13）与 W1-B-P3（PR #16）已合入；当前完成 W1-X 生产死代码收口。
-2. W1-X 合入并通过全量验证后，审查已在 `ce639b4` 上起草的 W2-IF，rebase 到新 `main` 并重新验证；W1-B-P3 是线上快照 owner，W1-X 不得再修改快照版本/迁移。
+2. W1-X 合入并通过全量验证后，审查已在 `ce639b4` 上起草的 W2-IF，rebase 到新 `work` 并重新验证；W1-B-P3 是线上快照 owner，W1-X 不得再修改快照版本/迁移。
 3. W2-IF 合入后，并行派 W2-A-P1、W2-B、W2-D；A-P1 合入后滚动派 A-P2；A-P2 与 B 合入后派 W2-X。
 4. W2-X 与 W2-D 合入后派 W3-IF；随后优先并行 W3-A1、A2、A3，空余名额派 B-P1，按各自前置滚动派 B-P2；A1/A2/A3 合入后派 W3-X，不等 W3-B。
 5. 派 W4-IF；随后优先派 W4-A1、A2、B1、C，按前置滚动派 A3、B2；所有 L4 实现合入后派 W4-X。W3-B 与 L4 所有在施工轨合计不得超过四条，名额不足时优先 L4 主线。
 6. W4-X 合入后先 rebase、验证并合入 W5-IF，再按最终拆分派 W5-A/B/C；W5 全部合入且 W3-B 已验收后，先合 W6-IF 公共观察字段与回放夹具，再派 W6-A/B。W6 不得越权修实现包，发现缺陷另开修复 PR。
 
-W1-IF/W1-B-P3 交给同一个保存格式 owner；W2-IF/W2-X、W3-IF/W3-X、W4-IF/W4-X 也分别保持同一 owner。每个 PR 合入后仍要删除旧 worktree，并从最新 main 为下一片重新建分支。
+W1-IF/W1-B-P3 交给同一个保存格式 owner；W2-IF/W2-X、W3-IF/W3-X、W4-IF/W4-X 也分别保持同一 owner。每个 PR 合入后仍要删除旧 worktree，并从最新 work 为下一片重新建分支。
 
 ## 公共前缀
 
 ```text
-你正在 GodSimulation 仓库的独立 git worktree 中施工。先执行只读检查并确认：当前分支不是 main；分支基于最新 origin/main；任务块列出的所有前置 PR 已经合入 main。若任一前置未合入，立即停止并报告，不得基于别人的未合分支开工。
+你正在 GodSimulation 仓库的独立 git worktree 中施工。先执行只读检查并确认：当前分支不是 work；分支基于最新 origin/work；任务块列出的所有前置 PR 已经合入 work。若任一前置未合入，立即停止并报告，不得基于别人的未合分支开工。
 
 开工前完整阅读根目录 AGENTS.md、PHILOSOPHY.md、docs/architecture/character-context-implementation-todo.md 中本任务涉及阶段的全部条目及其引用的行为约束（特别是 70-78），再读 docs/architecture/character-context-parallel-waves.md 对应轨线卡。先用自己的话列出本轨受哪些约束影响、准备修改哪些文件、测试哪些可观察行为；确认没有越过文件所有权再编辑。
 
@@ -120,7 +120,7 @@ W1-IF/W1-B-P3 交给同一个保存格式 owner；W2-IF/W2-X、W3-IF/W3-X、W4-I
 ### W1-B execution 修复：direct `core.move` 生命周期推进（PR #11 已合入）
 
 ```text
-任务：修复 direct `core.move` 建立后无法完成的问题。前置：W1-A-P2、W1-B-P1/P2 已合入；从最新 origin/main 新建独立分支，建议 wave1/w1b-direct-move-lifecycle-fix。
+任务：修复 direct `core.move` 建立后无法完成的问题。前置：W1-A-P2、W1-B-P1/P2 已合入；从最新 origin/work 新建独立分支，建议 wave1/w1b-direct-move-lifecycle-fix。
 
 现象：direct 决策可以绑定角色自身的 core.move，创建 callId，并在首个执行步骤通过世界条件检查；但 move 是 indeterminate，当前 agent-operation-adapter.ts 中 legacy core runtime 只有 start，没有合法的 tick/完成信号，action-runner.ts 的旧 action runner 又跳过 OperationRuntimeCall。结果 Alice 的 direct move 在多 Tick 后仍为 active，冰箱/厕所场景无法继续。
 
@@ -156,7 +156,7 @@ W1-IF/W1-B-P3 交给同一个保存格式 owner；W2-IF/W2-X、W3-IF/W3-X、W4-I
 
 只增加类型/Schema/窄接口：物品定义与实例 ID、carried/worn 归属、bodyFacts、六字段外观、externallyVisible 只读投影、移动完整轨迹、nearby、perception_now、连续视觉状态、声音传播输入/输出。本层所有世界快照字段只定义为独立 Schema 片段和序列化端口，不接入线上快照、不升级版本，也不实现穿衣、FOV 累积、声音算法或数据库行为。补齐所有跨包消费者所需的包根导出，接口合入后不允许实现轨各自漂移形状。
 
-主写 protocol 新文件、plugin-sdk 物品/外观类型骨架、simulation 窄接口和快照 Schema。W2-B 必须只能看到外观公开读取接口。合入后停止，各 L2 实现轨从新 main 开工。
+主写 protocol 新文件、plugin-sdk 物品/外观类型骨架、simulation 窄接口和快照 Schema。W2-B 必须只能看到外观公开读取接口。合入后停止，各 L2 实现轨从新 work 开工。
 ```
 
 ### W2-A-P1 物品与外观状态
@@ -228,7 +228,7 @@ W1-IF/W1-B-P3 交给同一个保存格式 owner；W2-IF/W2-X、W3-IF/W3-X、W4-I
 
 只增加 perception_event 信封、公开行为组合、人物/对象边沿、定向互动与声音事件、声明式 ignore 条件、Tick 触发批次、freezePending、输入截止序号和迟到结果队列的类型/窄接口；加入 W3-B give/accept 所需的目标互动提交端口。本层全部快照字段只定义为独立 Schema 片段和序列化端口，不接入线上快照、不升级版本，也不实现边沿、过滤、路由、Tick 行为或物品转移。补齐所有跨包消费者所需的包根导出，接口合入后实现轨不得各自改其形状。
 
-主写 protocol events、新增 simulation perception/engine 接口和快照 Schema。合入后停止，A1/A2/A3/B 从新 main 开工。
+主写 protocol events、新增 simulation perception/engine 接口和快照 Schema。合入后停止，A1/A2/A3/B 从新 work 开工。
 ```
 
 ### W3-A1 公开投影与视觉边沿
@@ -300,7 +300,7 @@ W1-IF/W1-B-P3 交给同一个保存格式 owner；W2-IF/W2-X、W3-IF/W3-X、W4-I
 
 只增加日内语义消息、上下文读写、目标状态/补丁、Token 分区统计、疲惫分解、昏睡信号、持续声音接收状态、厂商无关模型消息和 app 接线端口；L4 所需快照字段只定义为独立 Schema 片段和序列化端口，不接入线上快照、不升级版本。不实现消息写入、目标更新、提示词、Token 计数、疲惫或声音行为。补齐所有跨包消费者所需的包根导出，接口合入后实现轨不得各自改其形状。
 
-主写 protocol 新文件、cognition/simulation 窄接口和快照 Schema。合入后停止，各 L4 轨从新 main 开工。
+主写 protocol 新文件、cognition/simulation 窄接口和快照 Schema。合入后停止，各 L4 轨从新 work 开工。
 ```
 
 ### W4-A1 日内上下文
