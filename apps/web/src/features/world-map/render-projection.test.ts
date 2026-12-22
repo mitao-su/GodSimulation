@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { EntityIdSchema, WorldViewSchema, type WorldView } from "@god-sim/protocol";
+import {
+  compareStableIds,
+  EntityIdSchema,
+  WorldViewSchema,
+  type WorldView,
+} from "@god-sim/protocol";
 
 import { type StaticAssetResource } from "./asset-catalog";
 import { projectWorldView } from "./render-projection";
@@ -67,6 +72,27 @@ function worldView(): WorldView {
 }
 
 describe("world render projection", () => {
+  it("breaks identical-depth ties by code-unit entity order, not ICU collation", () => {
+    const view = worldView();
+    const base = view.entities[0]!;
+    const ids = ["alice", "Alice", "a.b", "a_b"] as const;
+    const entities = ids.map((id) => ({
+      ...base,
+      entityId: EntityIdSchema.parse(id),
+    }));
+
+    const projected = projectWorldView({ ...view, entities }, resources);
+
+    expect(
+      projected
+        .filter((entity) => entity.kind !== "tile")
+        .map((entity) => entity.entityId),
+    ).toEqual([...ids].sort(compareStableIds));
+    expect([...ids].sort(compareStableIds)).not.toEqual(
+      [...ids].sort((left, right) => left.localeCompare(right)),
+    );
+  });
+
   it("keeps stable resource IDs and maps movement to the walk animation", () => {
     const projected = projectWorldView(worldView(), resources);
     const alice = projected.find((entity) => entity.entityId === "alice");

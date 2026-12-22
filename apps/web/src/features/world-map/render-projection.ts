@@ -1,4 +1,4 @@
-import type { Facing, WorldView } from "@god-sim/protocol";
+import { compareStableIds, type Facing, type WorldView } from "@god-sim/protocol";
 
 import type { StaticAssetResource } from "./asset-catalog";
 
@@ -95,7 +95,7 @@ export function projectWorldView(
       depthPriority(left) - depthPriority(right) ||
       left.renderLayer - right.renderLayer ||
       left.gridPosition.x - right.gridPosition.x ||
-      left.entityId.localeCompare(right.entityId),
+      compareStableIds(left.entityId, right.entityId),
   );
 }
 
