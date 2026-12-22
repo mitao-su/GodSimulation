@@ -1,5 +1,6 @@
 import type { AgentDefinition, PromptSectionPlacement } from "@god-sim/plugin-sdk";
 import {
+  compareStableIds,
   DecisionPromptInputSchema,
   ModelDecisionRequestSchema,
   type DecisionPromptInput,
@@ -26,7 +27,7 @@ type ContributorSections = ReadonlyMap<PromptSectionPlacement, readonly string[]
 function renderContributors(definition: AgentDefinition): ContributorSections {
   const sections = new Map<PromptSectionPlacement, string[]>();
   for (const contributor of [...(definition.promptContributors ?? [])].sort((left, right) =>
-    left.id.localeCompare(right.id),
+    compareStableIds(left.id, right.id),
   )) {
     if (!PLACEMENTS.has(contributor.placement)) {
       throw new Error(`Prompt contributor ${contributor.id} has invalid placement`);

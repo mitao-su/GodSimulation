@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { AgentDefinition } from "@god-sim/plugin-sdk";
 import { DecisionPromptInputSchema } from "@god-sim/protocol";
 
+import { selectRelevantMemories } from "../memory/relevant-memory-selector";
 import { assembleDecisionRequest } from "./prompt-assembler";
 
 const input = DecisionPromptInputSchema.parse({
@@ -86,6 +87,44 @@ describe("assembleDecisionRequest", () => {
     expect(prompt).toContain("empty_task");
     expect(request).not.toHaveProperty("taskOptions");
     expect(prompt).not.toContain("task-option:alice:wait");
+  });
+
+  it("orders prompt contributors by code-unit ID order regardless of ICU collation", () => {
+    const ids = ["a.b", "Alice"] as const;
+    const definition: AgentDefinition = {
+      ...alice,
+      promptContributors: ids.map((id) => ({
+        id,
+        placement: "persona",
+        maxCharacters: 100,
+        render: () => `MARK_${id === "Alice" ? "ALICE" : "AB"}`,
+      })),
+    };
+    const prompt = assembleDecisionRequest(input, definition)
+      .messages.map((message) => message.content)
+      .join("\n");
+
+    expect(prompt.indexOf("MARK_ALICE")).toBeLessThan(prompt.indexOf("MARK_AB"));
+    expect([...ids].sort((left, right) => left.localeCompare(right))).toEqual(["a.b", "Alice"]);
+  });
+
+  it("breaks relevance ties by code-unit memory ID order", () => {
+    const ids = ["a.b", "Alice"] as const;
+    const promptInput = DecisionPromptInputSchema.parse({
+      ...input,
+      memories: ids.map((id) => ({
+        memoryId: id,
+        sourceEventId: "event-1",
+        summary: `MARK_${id}`,
+        formedAtTick: 0,
+        observationKind: "interaction" as const,
+      })),
+    });
+
+    expect(selectRelevantMemories(promptInput, 2).map((memory) => memory.memoryId)).toEqual([
+      "Alice",
+      "a.b",
+    ]);
   });
 
   it("rejects a plugin contributor that requests an unknown placement", () => {

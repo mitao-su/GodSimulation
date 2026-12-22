@@ -1,3 +1,4 @@
+import { compareStableIds } from "@god-sim/protocol";
 import type { DecisionPromptInput } from "@god-sim/protocol";
 
 type DecisionMemory = DecisionPromptInput["memories"][number];
@@ -33,7 +34,7 @@ export function selectRelevantMemories(
       (left, right) =>
         relevance(right, relevantTerms) - relevance(left, relevantTerms) ||
         right.formedAtTick - left.formedAtTick ||
-        left.memoryId.localeCompare(right.memoryId),
+        compareStableIds(left.memoryId, right.memoryId),
     )
     .slice(0, limit);
 }
