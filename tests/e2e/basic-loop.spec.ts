@@ -10,7 +10,7 @@ import { launchTestApp, type RunningTestApp } from "./test-app";
 let app: RunningTestApp;
 
 test.beforeAll(async () => {
-  app = await launchTestApp("basic-loop", 4_411);
+  app = await launchTestApp("basic-loop");
 });
 
 test.afterAll(async () => {
