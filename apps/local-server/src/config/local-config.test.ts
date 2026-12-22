@@ -82,9 +82,16 @@ describe("local configuration", () => {
       "utf8",
     );
 
-    await expect(loadLocalConfig({ projectRoot, environment: {} })).rejects.toThrow(
-      `Invalid BASE_URL in ${join(projectRoot, "free_model.local")}`,
+    const failure = await loadLocalConfig({ projectRoot, environment: {} }).then(
+      () => null,
+      (error: unknown) => error,
     );
+
+    expect(failure).toBeInstanceOf(Error);
+    if (!(failure instanceof Error)) throw new Error("Expected config load to fail");
+    expect(failure.message).toBe(`Invalid BASE_URL in ${join(projectRoot, "free_model.local")}`);
+    expect(failure.message).not.toContain("test-secret-value");
+    expect(failure.cause).toBeInstanceOf(TypeError);
   });
 
   it("supports deterministic fixed mode without a model key file", async () => {
