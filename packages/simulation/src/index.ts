@@ -35,6 +35,7 @@ export * from "./interaction/effect-arbiter";
 export * from "./interaction/effect-committer";
 export * from "./interaction/interaction-router";
 export * from "./items/appearance-after";
+export * from "./items/clothing-appearance-bridge";
 export * from "./items/clothing-operation-contract";
 export * from "./items/clothing-transition";
 export * from "./items/item-appearance-state";
