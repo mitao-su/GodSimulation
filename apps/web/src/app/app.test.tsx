@@ -200,6 +200,17 @@ describe("director workbench", () => {
     expect(screen.queryByText("12")).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["RUNNING", "lucide-play"],
+    ["THINKING", "lucide-brain-circuit"],
+    ["READY_FOR_RELEASE", "lucide-hourglass"],
+    ["TECHNICALLY_BLOCKED", "lucide-octagon-alert"],
+  ] as const)("shows the %s mode icon instead of a pause icon", (mode, iconClass) => {
+    render(<App client={new FakeWorldClient(view(mode, "pending"))} />);
+
+    expect(document.querySelector(".world-mode svg")).toHaveClass(iconClass);
+  });
+
   it("sends a release command when every decision is ready", async () => {
     const client = new FakeWorldClient(view("READY_FOR_RELEASE", "ready"));
     render(<App client={client} />);
