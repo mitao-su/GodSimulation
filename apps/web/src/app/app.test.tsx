@@ -131,14 +131,18 @@ class FakeWorldClient implements WorldClientPort {
   readonly sentCommands: WorldCommand[] = [];
   readonly #view: WorldView;
   #errorListener: ((message: string) => void) | null = null;
+  #viewListener: ((view: WorldView) => void) | null = null;
 
   constructor(initialView: WorldView) {
     this.#view = initialView;
   }
 
   subscribe(listener: (view: WorldView) => void): () => void {
+    this.#viewListener = listener;
     listener(this.#view);
-    return () => undefined;
+    return () => {
+      this.#viewListener = null;
+    };
   }
 
   subscribeErrors(listener: (message: string) => void): () => void {
@@ -150,6 +154,10 @@ class FakeWorldClient implements WorldClientPort {
 
   emitError(message: string): void {
     this.#errorListener?.(message);
+  }
+
+  emitView(nextView: WorldView): void {
+    this.#viewListener?.(nextView);
   }
 
   async send(command: WorldCommand): Promise<void> {
@@ -285,6 +293,29 @@ describe("director workbench", () => {
     act(() => client.emitError("世界视图协议不匹配"));
 
     expect(screen.getByRole("alert")).toHaveTextContent("世界视图协议不匹配");
+  });
+
+  it("marks the retained world as stale while the transport is failing", () => {
+    const client = new FakeWorldClient(view("THINKING", "pending"));
+    render(<App client={client} />);
+
+    expect(document.querySelector(".world-stage")).not.toHaveAttribute("data-stale");
+
+    act(() => client.emitError("世界视图协议不匹配"));
+
+    expect(document.querySelector(".world-stage")).toHaveAttribute("data-stale", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("视图可能已过期");
+  });
+
+  it("clears the stale marking once a fresh world view arrives", () => {
+    const client = new FakeWorldClient(view("THINKING", "pending"));
+    render(<App client={client} />);
+    act(() => client.emitError("世界视图协议不匹配"));
+
+    act(() => client.emitView(view("RUNNING", "pending")));
+
+    expect(document.querySelector(".world-stage")).not.toHaveAttribute("data-stale");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("offers an explicit retry command for a recoverable persistence failure", async () => {
