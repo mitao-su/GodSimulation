@@ -8,7 +8,7 @@ import {
   testPlugin,
   testSimulationRulesLock,
 } from "../testing/simulation-test-fixtures";
-import { createSimulation, type SimulationEngine } from "./simulation-engine";
+import { createSimulation, restoreSimulation, type SimulationEngine } from "./simulation-engine";
 
 function testEngine(plugins: readonly GamePlugin[] = [testPlugin]): SimulationEngine {
   return createSimulation({
@@ -93,6 +93,71 @@ function completeDecisionCycle(engine: SimulationEngine, sequence: number): void
   engine.tick();
 }
 
+/** 构造一个可在引擎建立后破坏说明书的插件：加载期校验不允许空 summary。 */
+function mutablePluginForFailure(): {
+  readonly plugin: GamePlugin;
+  readonly breakManual: () => void;
+} {
+  const plugin: GamePlugin = {
+    ...testPlugin,
+    objects: testPlugin.objects.map((object) => ({
+      ...object,
+      interactions: object.interactions.map((interaction) => ({
+        ...interaction,
+        manual: { ...interaction.manual },
+      })),
+    })),
+    agents: testPlugin.agents.map((agent) => ({
+      ...agent,
+      operations: agent.operations.map((operation) => ({
+        ...operation,
+        manual: { ...operation.manual },
+      })),
+    })),
+  };
+  return {
+    plugin,
+    breakManual: () => {
+      const fridge = plugin.objects.find((object) => object.id === "test.fridge");
+      const interaction = fridge?.interactions.find(
+        (candidate) => candidate.id === "configure",
+      );
+      if (!interaction) throw new Error("Missing fridge configure interaction");
+      Object.assign(interaction, {
+        manual: { ...interaction.manual, summary: "" },
+      });
+    },
+  };
+}
+
+function createTestEngine(plugins: readonly GamePlugin[], now?: () => string): SimulationEngine {
+  return createSimulation({
+    worldDefinition: simulationTestWorld().map,
+    plugins,
+    reviewRequired: true,
+    seed: 1,
+    pluginLockHash: "a".repeat(64),
+    simulationRulesLock: testSimulationRulesLock,
+    ...(now === undefined ? {} : { now }),
+  });
+}
+
+function reachReadyForRelease(engine: SimulationEngine): void {
+  for (const request of engine.getPendingDecisionInputs()) {
+    acceptDecision(engine, request, request.agentId === "alice");
+  }
+  engine.tick();
+  expect(engine.getView().mode).toBe("READY_FOR_RELEASE");
+}
+
+function blockedEngine(now?: () => string): SimulationEngine {
+  const { plugin, breakManual } = mutablePluginForFailure();
+  const engine = createTestEngine([plugin], now);
+  breakManual();
+  completeDecisionCycle(engine, 1);
+  return engine;
+}
+
 describe("simulation engine immediate hosted operations", () => {
   it("completes repeated core.read calls and checkpoints results without advancing worldTick", () => {
     const engine = testEngine();
@@ -158,34 +223,9 @@ describe("simulation engine immediate hosted operations", () => {
   });
 
   it("keeps every release event in the checkpoint when an immediate operation fails", () => {
-    const mutablePlugin: GamePlugin = {
-      ...testPlugin,
-      objects: testPlugin.objects.map((object) => ({
-        ...object,
-        interactions: object.interactions.map((interaction) => ({
-          ...interaction,
-          manual: { ...interaction.manual },
-        })),
-      })),
-      agents: testPlugin.agents.map((agent) => ({
-        ...agent,
-        operations: agent.operations.map((operation) => ({
-          ...operation,
-          manual: { ...operation.manual },
-        })),
-      })),
-    };
-    const engine = testEngine([mutablePlugin]);
-    const fridgeDefinition = mutablePlugin.objects.find(
-      (object) => object.id === "test.fridge",
-    );
-    const interaction = fridgeDefinition?.interactions.find(
-      (candidate) => candidate.id === "configure",
-    );
-    if (!interaction) throw new Error("Missing fridge configure interaction");
-    Object.assign(interaction, {
-      manual: { ...interaction.manual, summary: "" },
-    });
+    const { plugin, breakManual } = mutablePluginForFailure();
+    const engine = testEngine([plugin]);
+    breakManual();
     completeDecisionCycle(engine, 1);
 
     expect(engine.getView()).toMatchObject({
@@ -205,5 +245,50 @@ describe("simulation engine immediate hosted operations", () => {
     for (const [index, event] of checkpoint.events.entries()) {
       expect(event.sequence).toBe(checkpoint.events[0]!.sequence + index);
     }
+  });
+});
+
+describe("simulation engine technical failure clock", () => {
+  const fixedNow = () => "2026-08-31T00:00:00.000Z";
+
+  it("records the injected clock in the view and snapshot so identical replays match", () => {
+    const first = blockedEngine(fixedNow);
+    const second = blockedEngine(fixedNow);
+
+    expect(first.getView()).toMatchObject({
+      mode: "TECHNICALLY_BLOCKED",
+      technicalFailure: { occurredAtRealTime: fixedNow() },
+    });
+    expect(first.createSnapshot().state).toMatchObject({
+      technicalFailure: { occurredAtRealTime: fixedNow() },
+    });
+    expect(second.createSnapshot()).toEqual(first.createSnapshot());
+  });
+
+  it("uses the injected clock on both the create and restore paths", () => {
+    const differentNow = () => "2026-09-01T12:34:56.000Z";
+    expect(blockedEngine(differentNow).getView().technicalFailure?.occurredAtRealTime).toBe(
+      differentNow(),
+    );
+
+    const { plugin, breakManual } = mutablePluginForFailure();
+    const source = createTestEngine([plugin], fixedNow);
+    reachReadyForRelease(source);
+    const restored = restoreSimulation({
+      snapshot: source.createSnapshot(),
+      worldDefinition: simulationTestWorld().map,
+      plugins: [plugin],
+      simulationRulesLock: testSimulationRulesLock,
+      now: differentNow,
+    });
+    breakManual();
+    const queued = restored.dispatch(releaseCommand(restored, 3));
+    expect(queued.accepted).toBe(true);
+    restored.tick();
+
+    expect(restored.getView()).toMatchObject({
+      mode: "TECHNICALLY_BLOCKED",
+      technicalFailure: { occurredAtRealTime: differentNow() },
+    });
   });
 });
