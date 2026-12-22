@@ -94,6 +94,29 @@ describe("local configuration", () => {
     expect(failure.cause).toBeInstanceOf(TypeError);
   });
 
+  it("rejects a non-http(s) BASE_URL at the config boundary", async () => {
+    const projectRoot = await projectDirectory();
+    await writeFile(
+      join(projectRoot, "free_model.local"),
+      [
+        "BASE_URL=file:///tmp/models",
+        "API_KEY=test-secret-value",
+        "MODEL=free/example",
+      ].join("\n"),
+      "utf8",
+    );
+
+    const failure = await loadLocalConfig({ projectRoot, environment: {} }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    expect(failure).toBeInstanceOf(Error);
+    if (!(failure instanceof Error)) throw new Error("Expected config load to fail");
+    expect(failure.message).toContain(`Invalid BASE_URL in ${join(projectRoot, "free_model.local")}`);
+    expect(failure.message).toContain("unsupported protocol");
+  });
+
   it("supports deterministic fixed mode without a model key file", async () => {
     const projectRoot = await projectDirectory();
     const config = await loadLocalConfig({
