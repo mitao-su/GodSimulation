@@ -35,6 +35,7 @@ export * from "./interaction/effect-committer";
 export * from "./interaction/interaction-router";
 export * from "./needs/bladder-system";
 export * from "./perception/agent-knowledge";
+export * from "./perception/audition/sound-propagation";
 export * from "./perception/l2-perception-contract";
 export * from "./perception/observable-state";
 export * from "./perception/perception-recorder";
