@@ -1,4 +1,5 @@
 import {
+  compareStableIds,
   DecisionCycleIdSchema,
   DecisionPromptInputSchema,
   DecisionReasonSchema,
@@ -72,7 +73,7 @@ function activeTasksContext(agent: AgentState): DecisionPromptInput["activeTasks
       BODY: callIdFor("BODY"),
     },
     operations: [...agent.activeOperations.values()]
-      .sort((left, right) => left.callId.localeCompare(right.callId))
+      .sort((left, right) => compareStableIds(left.callId, right.callId))
       .map((operation) => ({
         callId: operation.callId,
         operationId: operation.operationId,
@@ -112,7 +113,7 @@ function visibleEntities(agent: AgentState): DecisionPromptInput["perception"]["
       observable: { position: knownAgent.position },
     }));
   return [...objects, ...agents].sort((left, right) =>
-    left.entityId.localeCompare(right.entityId),
+    compareStableIds(left.entityId, right.entityId),
   );
 }
 
@@ -156,7 +157,7 @@ export function requestDecisions(
   if (world.decisionCycle) throw new Error(`Decision cycle ${world.decisionCycle.id} is still active`);
 
   const orderedSpecs = [...requestSpecs].sort((left, right) =>
-    left.agentId.localeCompare(right.agentId),
+    compareStableIds(left.agentId, right.agentId),
   );
   const uniqueAgentIds = new Set(orderedSpecs.map((request) => request.agentId));
   if (uniqueAgentIds.size !== orderedSpecs.length) {
