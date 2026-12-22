@@ -1,6 +1,6 @@
 # 角色上下文、感知与记忆系统 — 并行施工编排（Wave Plan）
 
-> 状态：W1-IF、W1-A-P1/P2、W1-B-P1/P2/P3、W1-D、W2-C、direct `core.move` execution 修复（PR #11）、W1-C（PR #13）已合入；W1-B-P3 于 PR #16（merge `ce639b4`）完成快照 V4 与恢复；W1-X 已合入并完成旧决策协议清理。W2-IF 已开 PR #22（head `87068dd`，基于 `ce639b4`），仍需 rebase 到 W1-X 合入后的 `work` 并通过验收。W5-IF PR #14 当前 head `e81656f`，仍等待 W4-X 门禁；W6 仍需先补公共观察字段与回放验收契约
+> 状态：W1-IF、W1-A-P1/P2、W1-B-P1/P2/P3、W1-D、W2-C、direct `core.move` execution 修复（PR #11）、W1-C（PR #13）已合入；W1-B-P3 于 PR #16（merge `ce639b4`）完成快照 V4 与恢复；W1-X 已合入并完成旧决策协议清理。W2-IF 已由 PR #38（merge `a47099c`）合入，3 个架构阻断项收敛，L2 已解锁，原 PR #22 已被替代。W5-IF PR #14 当前 head `e81656f`，仍等待 W4-X 门禁；W6 仍需先补公共观察字段与回放验收契约
 >
 > 行为基线：[《实施 TODO》](./character-context-implementation-todo.md)（下称「TODO」）
 >
@@ -78,7 +78,7 @@ flowchart TB
   W1C --> W1X
   W1D --> W1X
 
-  W1X --> W2IF["W2-IF 物品/外观/视觉接口（PR #22，待 rebase/验收）"]
+  W1X --> W2IF["W2-IF 物品/外观/视觉接口（PR #38 已合入）"]
   W2IF --> W2A["W2-A 物品内核与外观"]
   W2IF --> W2B["W2-B 视觉与 move 回执"]
   W2IF --> W2D["W2-D 声音传播纯算法"]
@@ -123,7 +123,7 @@ flowchart TB
 | 层 | 先行 PR | 并行实现轨 | 收口 PR | 最大并行度 |
 | --- | --- | --- | --- | --- |
 | L1 | W1-IF（已合入） | W1-A-P1/P2、W1-B-P1/P2、W1-D、direct `core.move` 修复与 W1-C（PR #13）已合入；W1-B-P3 已通过 PR #16 合入；W1-X 已合入 | W1-X | 4 |
-| L2 | W2-IF（PR #22 已开，待 rebase/验收） | W2-A / W2-B / W2-D（等待 W2-IF 合入） | W2-X | 4 |
+| L2 | W2-IF（PR #38 已合入） | W2-A / W2-B / W2-D（可并行派发） | W2-X | 4 |
 | L3 | W3-IF | W3-A1 / W3-A2 / W3-A3；W3-B 作为不阻塞 L4 的并行支线 | W3-X | 4 |
 | L4 | W4-IF | 首批 W4-A1 / W4-A2 / W4-B1 / W4-C；滚动启动 W4-A3 / W4-B2 | W4-X | 4 |
 | L5 | 讨论结论已写回；W5-IF PR #14 head `e81656f` 待 W4-X 后合入 | 暂不派发 W5-A/B/C，等待 W4-X 与 W5-IF 合入 | W5-IF → W5-A/B/C | 4 |
@@ -230,8 +230,8 @@ flowchart TB
 - 一次性定义 L2 所需快照字段片段和序列化端口，但不改线上快照版本；提交该 PR 的 W2-A agent 也是 W2-X 保存格式 owner。
 - 本 PR 补齐上述公共契约的包根导出；后续实现轨不得漂移 W2-B/W2-D 已开始消费的接口。
 - W2-B 只能依赖公开外观读取接口，不能读取 W2-A 私有状态。
-- **当前状态**：PR #22（分支 `wave2/w2if-item-perception-v2`，head `87068dd`）已开但未合入，基线早于 W1-X 合入，故必须 rebase 到 W1-X 合入后的最新 `work`，解决仅限本轨所有权的冲突并重新验证后方可更新/合入 PR。W2-A/B/D 不得基于该未合入分支开工。
-- **验收门禁**：PR #22 架构审查（head `87068dd`）列出 3 个阻断项——`collision` 与 `movement` 双份阻挡声明形成平行能力、接口 PR 混入生产 FOV 行为与 `visionRadius` 规则数值、必填 `perception` 规则字段破坏旧快照规则锁且无迁移。须在本轨所有权内移除上述改动后 rebase 到最新 `work`、重跑全量五件套并更新 PR 描述（描述中的 `origin/main..HEAD` 基线应为 `work`）。视觉半径接线按 TODO 阶段 4 归 W2-B，快照片段接线归 W2-X；详情见 PR #22 review。
+- **当前状态**：已由 PR #38（分支 `wave2/w2if-item-contracts-fixed`，head `64f7217`，merge `a47099c`）合入，3 个架构阻断项已收敛，L2 解锁；原 PR #22 已被替代，不再作为 W2-IF 入口。W2-A/B/D 可基于最新 `work` 并行开工。
+- **验收门禁（已满足）**：PR #22 架构审查（head `87068dd`）曾列出 3 个阻断项——`collision` 与 `movement` 双份阻挡声明形成平行能力、接口 PR 混入生产 FOV 行为与 `visionRadius` 规则数值、必填 `perception` 规则字段破坏旧快照规则锁且无迁移。PR #38 在本轨所有权内移除上述改动、rebase 到最新 `work`、重跑全量五件套并通过审查后合入。视觉半径接线按 TODO 阶段 4 归 W2-B，快照片段接线归 W2-X；详情见 PR #22 / #38 review。
 
 ### W2-A 最小物品内核与角色外观
 
