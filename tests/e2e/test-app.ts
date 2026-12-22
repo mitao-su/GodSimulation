@@ -1,4 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { createServer } from "node:net";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,6 +15,24 @@ export interface RunningTestApp {
 }
 
 const projectRoot = resolve(fileURLToPath(new URL("../..", import.meta.url)));
+
+/** 多 worktree 并行跑 e2e 时不能用固定端口，由操作系统分配当前空闲端口。 */
+export async function allocateFreePort(): Promise<number> {
+  return new Promise((resolvePort, rejectPort) => {
+    const probe = createServer();
+    probe.unref();
+    probe.once("error", rejectPort);
+    probe.listen(0, "127.0.0.1", () => {
+      const address = probe.address();
+      const port = typeof address === "object" && address !== null ? address.port : undefined;
+      probe.close((error) => {
+        if (error) rejectPort(error);
+        else if (port === undefined) rejectPort(new Error("Unable to allocate a free port"));
+        else resolvePort(port);
+      });
+    });
+  });
+}
 
 function outputTail(child: ChildProcessWithoutNullStreams): () => string {
   let output = "";
@@ -60,10 +79,8 @@ async function waitForExit(child: ChildProcessWithoutNullStreams): Promise<void>
   });
 }
 
-export async function launchTestApp(
-  scenario: TestScenario,
-  port: number,
-): Promise<RunningTestApp> {
+export async function launchTestApp(scenario: TestScenario): Promise<RunningTestApp> {
+  const port = await allocateFreePort();
   const child = spawn(
     process.execPath,
     [

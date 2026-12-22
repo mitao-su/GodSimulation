@@ -6,7 +6,7 @@ import { launchTestApp, type RunningTestApp } from "./test-app";
 let app: RunningTestApp;
 
 test.beforeAll(async () => {
-  app = await launchTestApp("technical-retry", 4_414);
+  app = await launchTestApp("technical-retry");
 });
 
 test.afterAll(async () => {
