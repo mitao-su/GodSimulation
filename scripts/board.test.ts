@@ -183,6 +183,7 @@ describe("board tool in agent worktrees", () => {
     const boardPath = join(directory, BOARD_FILENAME);
 
     const result = spawnSync(process.execPath, [boardScript, "add", "missing separator"], {
+      cwd: directory,
       encoding: "utf8",
       env: { ...process.env, GOD_SIM_BOARD_FILE: boardPath },
     });
@@ -305,19 +306,19 @@ describe("board tool maintenance", () => {
   it("supports stats, overflow and compact through the CLI", () => {
     const directory = makeTemporaryDirectory();
     const boardPath = join(directory, BOARD_FILENAME);
-    const env = { ...process.env, GOD_SIM_BOARD_FILE: boardPath };
+    // CLI 子进程必须显式隔离 cwd：否则会继承运行者所在的 .worktree/<name>，
+    // 被留言板署名校验当成冒名而拒绝，导致 worktree 内的 pnpm test 稳定失败。
+    const cliOptions = {
+      cwd: directory,
+      encoding: "utf8" as const,
+      env: { ...process.env, GOD_SIM_BOARD_FILE: boardPath },
+    };
     for (const message of ["alice：a", "alice：b", "alice：c"]) {
-      const added = spawnSync(process.execPath, [boardScript, "add", message], {
-        encoding: "utf8",
-        env,
-      });
+      const added = spawnSync(process.execPath, [boardScript, "add", message], cliOptions);
       expect(added.status).toBe(0);
     }
 
-    const stats = spawnSync(process.execPath, [boardScript, "stats"], {
-      encoding: "utf8",
-      env,
-    });
+    const stats = spawnSync(process.execPath, [boardScript, "stats"], cliOptions);
     expect(stats.status).toBe(0);
     expect(JSON.parse(stats.stdout)).toMatchObject({ total: 3, limit: 5000, overflow: 0 });
 
@@ -325,7 +326,7 @@ describe("board tool maintenance", () => {
     const overflow = spawnSync(
       process.execPath,
       [boardScript, "overflow", "--out", overflowPath, "--keep", "2"],
-      { encoding: "utf8", env },
+      cliOptions,
     );
     expect(overflow.status).toBe(0);
     expect(JSON.parse(overflow.stdout)).toMatchObject({ total: 3, overflow: 1 });
@@ -344,15 +345,12 @@ describe("board tool maintenance", () => {
         "--summary-file",
         summaryPath,
       ],
-      { encoding: "utf8", env },
+      cliOptions,
     );
     expect(compacted.status).toBe(0);
     expect(JSON.parse(compacted.stdout)).toMatchObject({ compacted: true, kept: 2, dropped: 1 });
 
-    const finalStats = spawnSync(process.execPath, [boardScript, "stats"], {
-      encoding: "utf8",
-      env,
-    });
+    const finalStats = spawnSync(process.execPath, [boardScript, "stats"], cliOptions);
     expect(JSON.parse(finalStats.stdout)).toMatchObject({ total: 2, overflow: 0 });
     expect(statSync(boardPath).mode & 0o222).toBe(0);
   });
