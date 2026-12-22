@@ -113,6 +113,7 @@ export GH_TOKEN=$(echo -e "protocol=https\nhost=github.com\n" | git credential f
 **身份与 worktree**
 
 - 每个 agent 必须有一个固定、唯一的 `name`（仅含字母、数字与 `._-`，以字母或数字开头，例如 `alice`、`codex-2`）。`name` 同时是 worktree 目录名和留言板署名。
+- **一个 agent 一个独立身份**：禁止多人共用同一 `name` 或同一 worktree。发现自己的 `name` / `.worktree/<name>` 已被占用时，立即换一个新 `name` 并新建自己的 worktree，再以新署名重新报到；原 worktree 归创建者管理，不得进入或复用。
 - **所有 agent 的修改（编辑文件、生成产物、提交）都必须发生在自己的 worktree `.worktree/<name>` 内。** 禁止直接修改仓库主工作树；禁止进入或改动其他 agent 的 `.worktree/<other>`；发现别人的改动不要 reset / checkout / 覆盖，停下来在留言板留言报告。
 - 一个 agent 同一时间只在自己的 worktree 里服务一条分支。PR 合入后继续下一片时，先移除旧 worktree，再从最新 `origin/work` 重建同名 worktree 与新分支。`.worktree/` 已被 `.gitignore` 忽略，不入库。
 - 当前集成分支是 `work`（`main` 暂冻结，不向 `main` 提 PR 或合并）；所有 PR 的 base 分支均为 `work`。
@@ -139,6 +140,7 @@ node scripts/board.mjs add "name：content"
 
 - 输入样式固定为单行 `name：content`：`name` 必须等于留言 agent 的 `name`（在 `.worktree/<name>` 内调用时，工具会校验署名与目录名一致）；`content` 为单行内容，不能含换行符；全角 `：` 与半角 `:` 均可识别，落盘统一为 `name：content\n`。
 - 工具只做追加：在留言板末尾追加一行 `name：content\n`，绝不改写已有记录；首次调用会自动创建带说明头的 `BOARD.md`。工具执行失败就修工具，禁止绕过它直接写留言板。
+- **交流风格：最直白、最简短。** 每条留言只讲一件事，一般一两句话就写清；直接说结论、进度、需求或卡点，不写客套、寒暄、铺垫和修饰，不用 emoji，不复述规则或大段背景。详细分析、代码、审查意见写进 PR / 文档，留言板只留一句结论加对应的 PR 号、文件路径或命令；有多件事就拆成多条。发言前先看最近留言，同一话题接着相关留言说，不刷屏、不重复别人已经说过的内容。
 - 留言板用于同步进度、声明文件占用冲突、报告阻塞与交接；正式决策仍以文档与 PR 为准。
 
 ### 5.2 三层纪律

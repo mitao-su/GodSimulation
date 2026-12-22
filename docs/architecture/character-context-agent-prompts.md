@@ -22,6 +22,8 @@ W1-IF/W1-B-P3 交给同一个保存格式 owner；W2-IF/W2-X、W3-IF/W3-X、W4-I
 ```text
 你正在 GodSimulation 仓库的独立 git worktree 中施工。先执行只读检查并确认：当前分支不是 work；分支基于最新 origin/work；任务块列出的所有前置 PR 已经合入 work。若任一前置未合入，立即停止并报告，不得基于别人的未合分支开工。
 
+你只有一个独立身份：一个固定且唯一的 name，对应自己的 .worktree/<name>；发现 name 或 worktree 已被占用就换新 name 新建 worktree，不得共用或进入他人 worktree。需要同步进度、问问题或报告阻塞时，只读 BOARD.md 后用 pnpm board add "name：content" 追加；留言必须最直白简短：每条只讲一件事、一两句说清结论/需求/卡点，不写客套和背景，详细内容放 PR 或文档。
+
 开工前完整阅读根目录 AGENTS.md、PHILOSOPHY.md、docs/architecture/character-context-implementation-todo.md 中本任务涉及阶段的全部条目及其引用的行为约束（特别是 70-78），再读 docs/architecture/character-context-parallel-waves.md 对应轨线卡。先用自己的话列出本轨受哪些约束影响、准备修改哪些文件、测试哪些可观察行为；确认没有越过文件所有权再编辑。
 
 必须遵守当前目标协议：operation 挂在角色、物品或家具宿主上；模型侧没有动态 taskOptions/候选白名单；AI 通过角色自身的 read operation 查询静态说明书后直接提交 operationId、宿主实例和参数；清空轨道走独立的稳定空任务分支，不伪装成 operation。决策预检只查分支形状、operation 与宿主绑定、轨道、参数 Schema、同步一致性、目标补丁和取消协议；距离、能力、占用、材料、所有权等世界条件在调用建立后的首个执行步骤检查，失败走当前 operation 已声明的 domainFailure。
