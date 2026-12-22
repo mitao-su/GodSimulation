@@ -3,7 +3,7 @@ import { createServer } from "node:net";
 
 import { describe, expect, it } from "vitest";
 
-import { allocateFreePort, retryOnPortCollision } from "../e2e/test-app";
+import { allocateFreePort, readReadyUrl, retryOnPortCollision } from "../e2e/test-app";
 
 async function occupy(port: number): Promise<() => Promise<void>> {
   const server = createServer();
@@ -95,5 +95,24 @@ describe("e2e port collision retry", () => {
     );
     expect(source).toContain("retryOnPortCollision(");
     expect(source).not.toContain("allocateFreePort(");
+  });
+});
+
+describe("e2e test app readiness evidence", () => {
+  it("only accepts the child's own status:ready line", () => {
+    const ready = '{"status":"ready","scenario":"basic-loop","url":"http://127.0.0.1:4411"}';
+    expect(readReadyUrl(["server starting", ready, ""].join("\n"))).toBe(
+      "http://127.0.0.1:4411",
+    );
+    expect(readReadyUrl("server starting\n")).toBeNull();
+    expect(readReadyUrl('{"status":"starting","url":"http://127.0.0.1:4411"}')).toBeNull();
+    expect(readReadyUrl('{"status":"ready"}')).toBeNull();
+    expect(readReadyUrl("not json {\n")).toBeNull();
+  });
+
+  it("requires waitForReady to consume the ready-line evidence", async () => {
+    const source = await readFile(new URL("../e2e/test-app.ts", import.meta.url), "utf8");
+    expect(source).toContain("const readyUrl = readReadyUrl(readOutput());");
+    expect(source).toContain("if (readyUrl !== url)");
   });
 });
