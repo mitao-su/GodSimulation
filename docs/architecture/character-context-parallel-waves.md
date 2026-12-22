@@ -231,6 +231,7 @@ flowchart TB
 - 本 PR 补齐上述公共契约的包根导出；后续实现轨不得漂移 W2-B/W2-D 已开始消费的接口。
 - W2-B 只能依赖公开外观读取接口，不能读取 W2-A 私有状态。
 - **当前状态**：PR #22（分支 `wave2/w2if-item-perception-v2`，head `87068dd`）已开但未合入，基线早于 W1-X 合入，故必须 rebase 到 W1-X 合入后的最新 `work`，解决仅限本轨所有权的冲突并重新验证后方可更新/合入 PR。W2-A/B/D 不得基于该未合入分支开工。
+- **验收门禁**：PR #22 架构审查（head `87068dd`）列出 3 个阻断项——`collision` 与 `movement` 双份阻挡声明形成平行能力、接口 PR 混入生产 FOV 行为与 `visionRadius` 规则数值、必填 `perception` 规则字段破坏旧快照规则锁且无迁移。须在本轨所有权内移除上述改动后 rebase 到最新 `work`、重跑全量五件套并更新 PR 描述（描述中的 `origin/main..HEAD` 基线应为 `work`）。视觉半径接线按 TODO 阶段 4 归 W2-B，快照片段接线归 W2-X；详情见 PR #22 review。
 
 ### W2-A 最小物品内核与角色外观
 
