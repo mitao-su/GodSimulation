@@ -133,6 +133,11 @@ function completionEndpoint(baseUrl: string, source: string): string {
     // 配置入口的错误要能直接定位到键名和文件，不把裸 TypeError 抛给调用方。
     throw new Error(`Invalid BASE_URL in ${source}`, { cause: error });
   }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    // 非法 URL 会被 new URL 挡住，但 file:/ftp: 之类合法 URL 会在模型调用时才以
+    // 难以定位的方式失败，配置入口就先说清楚。
+    throw new Error(`Invalid BASE_URL in ${source}: unsupported protocol`);
+  }
   let path = url.pathname.replace(/\/+$/u, "");
   if (url.hostname === "openrouter.ai" && path === "/api") {
     path = "/api/v1";
