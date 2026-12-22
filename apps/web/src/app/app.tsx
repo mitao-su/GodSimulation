@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Clock3, Database, PauseCircle } from "lucide-react";
+import {
+  BrainCircuit,
+  Clock3,
+  Database,
+  Hourglass,
+  OctagonAlert,
+  Play,
+  type LucideIcon,
+} from "lucide-react";
 
 import {
   WorldCommandSchema,
@@ -26,6 +34,13 @@ const modeLabels: Readonly<Record<WorldView["mode"], string>> = {
   READY_FOR_RELEASE: "等待放行",
   TECHNICALLY_BLOCKED: "技术阻塞",
 };
+
+const modeIcons = {
+  RUNNING: Play,
+  THINKING: BrainCircuit,
+  READY_FOR_RELEASE: Hourglass,
+  TECHNICALLY_BLOCKED: OctagonAlert,
+} as const satisfies Readonly<Record<WorldView["mode"], LucideIcon>>;
 
 function commandId(): string {
   return `command:web:${crypto.randomUUID()}`;
@@ -111,6 +126,7 @@ export function App({ client }: AppProps) {
 
   const headerStatus = useMemo(() => {
     if (!view) return null;
+    const ModeIcon = modeIcons[view.mode];
     return (
       <>
         <div className="brand-block">
@@ -118,7 +134,7 @@ export function App({ client }: AppProps) {
           <div><strong>{view.worldName}</strong><span>God Simulation</span></div>
         </div>
         <div className={`world-mode world-mode--${view.mode.toLowerCase()}`}>
-          <PauseCircle aria-hidden="true" size={16} />
+          <ModeIcon aria-hidden="true" size={16} />
           {modeLabels[view.mode]}
         </div>
         <div className="header-metric">
