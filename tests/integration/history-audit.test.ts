@@ -69,23 +69,24 @@ function insertSnapshotRow(
   worldVersion: number,
   checkpointId: string,
   payloadJson: string,
+  lastEventSequence: number,
 ): void {
   raw
     .prepare(
       "INSERT INTO snapshots (world_id, world_version, world_tick, " +
         "last_event_sequence, checkpoint_id, payload_json) VALUES (?, ?, ?, ?, ?, ?)",
     )
-    .run("starter-world", worldVersion, 1, 0, checkpointId, payloadJson);
+    .run("starter-world", worldVersion, 1, lastEventSequence, checkpointId, payloadJson);
 }
 
-function olderValidSnapshotJson(): string {
+function olderValidSnapshotJson(lastEventSequence: number): string {
   return JSON.stringify(
     WorldSnapshotCurrentSchema.parse({
       schemaVersion: 3,
       worldId: "starter-world",
       worldVersion: 1,
       worldTick: 1,
-      lastEventSequence: 1,
+      lastEventSequence,
       pluginLockHash: "a".repeat(64),
       simulationRulesLock: testSimulationRulesLock,
       history: { mode: "strict", causalFromSequence: 1 },
@@ -165,18 +166,21 @@ describe("world history audit", () => {
     temporaryDirectories.push(runtimeRoot);
     const filename = join(runtimeRoot, "timeline.sqlite");
     const raw = await openRawHistory(filename);
+    const lastEventSequence = 0;
     try {
       insertSnapshotRow(
         raw,
         1,
         "checkpoint:starter-world:1:0",
-        olderValidSnapshotJson(),
+        olderValidSnapshotJson(lastEventSequence),
+        lastEventSequence,
       );
       insertSnapshotRow(
         raw,
         2,
         "checkpoint:starter-world:2:0",
         JSON.stringify({ schemaVersion: 99, privateMarker }),
+        lastEventSequence,
       );
     } finally {
       raw.close();
@@ -197,9 +201,22 @@ describe("world history audit", () => {
     temporaryDirectories.push(runtimeRoot);
     const filename = join(runtimeRoot, "timeline.sqlite");
     const raw = await openRawHistory(filename);
+    const lastEventSequence = 0;
     try {
-      insertSnapshotRow(raw, 1, "checkpoint:starter-world:1:0", olderValidSnapshotJson());
-      insertSnapshotRow(raw, 2, "checkpoint:starter-world:2:0", "{not-json");
+      insertSnapshotRow(
+        raw,
+        1,
+        "checkpoint:starter-world:1:0",
+        olderValidSnapshotJson(lastEventSequence),
+        lastEventSequence,
+      );
+      insertSnapshotRow(
+        raw,
+        2,
+        "checkpoint:starter-world:2:0",
+        "{not-json",
+        lastEventSequence,
+      );
     } finally {
       raw.close();
     }
