@@ -54,6 +54,47 @@ function runAudit(filename: string) {
   });
 }
 
+async function openRawHistory(filename: string): Promise<RawDatabase> {
+  const store = await createSqliteTimelineStore({ filename });
+  await store.close();
+  const raw = new BetterSqlite3(filename);
+  raw
+    .prepare("INSERT INTO worlds (world_id, created_at) VALUES (?, ?)")
+    .run("starter-world", "2026-01-01T00:00:00.000Z");
+  return raw;
+}
+
+function insertSnapshotRow(
+  raw: RawDatabase,
+  worldVersion: number,
+  checkpointId: string,
+  payloadJson: string,
+): void {
+  raw
+    .prepare(
+      "INSERT INTO snapshots (world_id, world_version, world_tick, " +
+        "last_event_sequence, checkpoint_id, payload_json) VALUES (?, ?, ?, ?, ?, ?)",
+    )
+    .run("starter-world", worldVersion, 1, 0, checkpointId, payloadJson);
+}
+
+function olderValidSnapshotJson(): string {
+  return JSON.stringify(
+    WorldSnapshotCurrentSchema.parse({
+      schemaVersion: 3,
+      worldId: "starter-world",
+      worldVersion: 1,
+      worldTick: 1,
+      lastEventSequence: 1,
+      pluginLockHash: "a".repeat(64),
+      simulationRulesLock: testSimulationRulesLock,
+      history: { mode: "strict", causalFromSequence: 1 },
+      causalEventIds: ["event:starter-world:missing"],
+      state: { privateMarker },
+    }),
+  );
+}
+
 describe("world history audit", () => {
   it("accepts complete history and reports a missing causal Event without leaking state", async () => {
     const runtimeRoot = await mkdtemp(join(tmpdir(), "god-simulation-audit-"));
@@ -123,28 +164,20 @@ describe("world history audit", () => {
     const runtimeRoot = await mkdtemp(join(tmpdir(), "god-simulation-audit-"));
     temporaryDirectories.push(runtimeRoot);
     const filename = join(runtimeRoot, "timeline.sqlite");
-    const store = await createSqliteTimelineStore({ filename });
-    await store.close();
-
-    const raw = new BetterSqlite3(filename);
+    const raw = await openRawHistory(filename);
     try {
-      raw.prepare("INSERT INTO worlds (world_id, created_at) VALUES (?, ?)").run(
-        "starter-world",
-        "2026-01-01T00:00:00.000Z",
+      insertSnapshotRow(
+        raw,
+        1,
+        "checkpoint:starter-world:1:0",
+        olderValidSnapshotJson(),
       );
-      raw
-        .prepare(
-          "INSERT INTO snapshots (world_id, world_version, world_tick, " +
-            "last_event_sequence, checkpoint_id, payload_json) VALUES (?, ?, ?, ?, ?, ?)",
-        )
-        .run(
-          "starter-world",
-          1,
-          1,
-          0,
-          "checkpoint:starter-world:1:0",
-          JSON.stringify({ schemaVersion: 99, privateMarker }),
-        );
+      insertSnapshotRow(
+        raw,
+        2,
+        "checkpoint:starter-world:2:0",
+        JSON.stringify({ schemaVersion: 99, privateMarker }),
+      );
     } finally {
       raw.close();
     }
@@ -154,6 +187,29 @@ describe("world history audit", () => {
     expect(result.stdout).toContain("causal snapshots audited: 0");
     expect(result.stdout).toContain("unsupported snapshot schemas: 1");
     expect(result.stdout).toMatch(/unsupported snapshot schema:.*schema_version=99/u);
+    // 旧版本快照不该被拿来顶替审计：它引用的缺失事件不能出现在输出里。
+    expect(result.stdout).not.toContain("missing causal event:");
+    expect(`${result.stdout}\n${result.stderr}`).not.toContain(privateMarker);
+  });
+
+  it("reports a corrupt latest snapshot without falling back to an older valid snapshot", async () => {
+    const runtimeRoot = await mkdtemp(join(tmpdir(), "god-simulation-audit-"));
+    temporaryDirectories.push(runtimeRoot);
+    const filename = join(runtimeRoot, "timeline.sqlite");
+    const raw = await openRawHistory(filename);
+    try {
+      insertSnapshotRow(raw, 1, "checkpoint:starter-world:1:0", olderValidSnapshotJson());
+      insertSnapshotRow(raw, 2, "checkpoint:starter-world:2:0", "{not-json");
+    } finally {
+      raw.close();
+    }
+
+    const result = runAudit(filename);
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toContain("causal snapshots audited: 0");
+    expect(result.stdout).toContain("invalid snapshots: 1");
+    expect(result.stdout).toMatch(/invalid snapshot: world=starter-world/u);
+    expect(result.stdout).not.toContain("missing causal event:");
     expect(`${result.stdout}\n${result.stderr}`).not.toContain(privateMarker);
   });
 });
