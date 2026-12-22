@@ -2,7 +2,7 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -12,7 +12,7 @@ import { EventStrip } from "./event-strip";
 
 afterEach(cleanup);
 
-function decisionFailureView(retryable: boolean) {
+function decisionFailureView(retryable: boolean | null) {
   return WorldViewSchema.parse({
     schemaVersion: 1,
     revision: 2,
@@ -47,14 +47,17 @@ function decisionFailureView(retryable: boolean) {
         proposalReason: null,
         headProposal: null,
         bodyProposal: null,
-        error: {
-          id: "failure:model:request-alice",
-          category: "model",
-          message: "模型协议不匹配",
-          requestId: "request-alice",
-          retryable,
-          occurredAtRealTime: "2026-08-31T00:00:00.000Z",
-        },
+        error:
+          retryable === null
+            ? null
+            : {
+                id: "failure:model:request-alice",
+                category: "model",
+                message: "模型协议不匹配",
+                requestId: "request-alice",
+                retryable,
+                occurredAtRealTime: "2026-08-31T00:00:00.000Z",
+              },
       },
     ],
     recentEvents: [],
@@ -212,5 +215,15 @@ describe("event strip", () => {
     await userEvent.click(screen.getByRole("button", { name: "重试 Alice 的决策" }));
 
     expect(onRetry).toHaveBeenCalledWith("request-alice");
+  });
+
+  it("keeps an error decision without failure detail visible and offers no retry", () => {
+    const onRetry = vi.fn();
+    renderStrip(decisionFailureView(null), onRetry);
+
+    const failure = screen.getByRole("group", { name: "Alice 决策错误" });
+    expect(within(failure).getByText("决策")).toBeVisible();
+    expect(within(failure).getByText("决策失败")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "重试 Alice 的决策" })).toBeNull();
   });
 });
