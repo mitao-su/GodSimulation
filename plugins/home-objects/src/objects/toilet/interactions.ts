@@ -64,7 +64,7 @@ export const useToiletInteraction: InteractionDefinition<ToiletState> = {
   parametersSchema: noArgumentsSchema,
   resolveDuration: () => ({ kind: "fixed", totalTicks: 40 }),
   eventIgnore: [],
-  publicBehavior: { kind: "visible", label: "using the toilet" },
+  publicBehavior: { kind: "visible", label: "using the toilet", renderStatus: "interact_object" },
   arbitrationFailureMappings: {
     resource_claimed: {
       failureCode: "occupied",

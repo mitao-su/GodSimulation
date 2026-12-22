@@ -50,6 +50,9 @@ export const MapViewSchema = z
   })
   .strict();
 
+/** 视图层可用的稳定角色渲染状态码，由 operation 的公开行为声明提供。 */
+export const AgentRenderStatusSchema = z.enum(["move", "interact_object"]);
+export type AgentRenderStatus = z.infer<typeof AgentRenderStatusSchema>;
 export const RenderEntityViewSchema = z
   .object({
     entityId: EntityIdSchema,
