@@ -5,24 +5,10 @@ import { expect, test } from "@playwright/test";
 
 const appCss = new URL("../../apps/web/src/app/app.css", import.meta.url);
 
-// 地图右下角缩放控件带的几何（PR #62 的 .world-map__controls）：3 个 36px 按钮 + 3px 内边距 + 1px 边框。
-const controlBandCss = `
-.world-map__controls {
-  position: absolute;
-  right: 9px;
-  bottom: 9px;
-  display: flex;
-  padding: 3px;
-  border: 1px solid #5b6254;
-}
-.world-map__controls button { width: 36px; height: 36px; padding: 0; border: 0; }
-`;
-
 test("错误提示栈与过期徽标不与地图右下角控件带交叠", async ({ page }) => {
   const css = await readFile(fileURLToPath(appCss), "utf8");
   await page.setContent(`
     <style>${css}</style>
-    <style>${controlBandCss}</style>
     <div class="world-stage" style="width: 800px; height: 600px">
       <div class="decision-banner">
         <div class="decision-banner__copy"><strong>世界运行中</strong><span>角色正在执行程序安排的动作</span></div>
