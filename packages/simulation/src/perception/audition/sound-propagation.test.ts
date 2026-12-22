@@ -125,6 +125,15 @@ describe("sound propagation", () => {
     expect(first.text).toHaveLength(payload.text.length);
   });
 
+  it("lets the world random sample alone decide how much content is masked", () => {
+    const payload = { text: "abcdefghij" };
+    expect(blurSoundPayload(payload, 0)).toEqual(payload);
+    expect(blurSoundPayload(payload, 1)).toEqual({ text: "…".repeat(payload.text.length) });
+    const masked = (sample: number) =>
+      (blurSoundPayload(payload, sample).text as string).split("…").length - 1;
+    expect(masked(0.75)).toBeGreaterThan(masked(0.25));
+  });
+
   it("does not drift after a snapshot-style round trip or repeated replay", () => {
     const original = input({ sourceStrength: soundRules.speakSourceStrength.quiet });
     const restored = JSON.parse(JSON.stringify(original)) as SoundPropagationInput;
