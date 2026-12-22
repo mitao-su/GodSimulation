@@ -89,18 +89,8 @@ describe("commitProposal", () => {
   });
 
   it("rejects a bodyFacts effect without an authoritative permission declaration", () => {
-    const before = simulationTestWorld();
-    const proposal: EffectProposal = {
-      effects: [
-        {
-          type: "set_body_facts",
-          agentId: "alice" as never,
-          permission: "body_facts_write",
-          bodyFacts: { schemaVersion: 1 },
-        },
-      ],
-    };
-    const result = commitProposal(before, testPluginRegistry, proposal, metadata);
+    const before = withOwningOperation(simulationTestWorld(), "core.move");
+    const result = commitProposal(before, testPluginRegistry, bodyFactsProposal(), metadata);
     expect(result).toMatchObject({
       accepted: false,
       reason: { code: "permission_denied" },
@@ -109,4 +99,56 @@ describe("commitProposal", () => {
     if (result.accepted) return;
     expect(result.reason.message).toContain("body_facts_write");
   });
+
+  it("scopes permissions to the owning operation, not the whole agent definition", () => {
+    const registry = {
+      getAgent: () => ({
+        definition: {
+          operations: [
+            { operationId: "core.wait", permissions: ["body_facts_write"] },
+            { operationId: "core.think" },
+          ],
+        },
+      }),
+    } as unknown as Parameters<typeof commitProposal>[1];
+    const unpermitted = withOwningOperation(simulationTestWorld(), "core.think");
+    const denied = commitProposal(unpermitted, registry, bodyFactsProposal(), metadata);
+    expect(denied).toMatchObject({ accepted: false, reason: { code: "permission_denied" } });
+
+    const permitted = withOwningOperation(simulationTestWorld(), "core.wait");
+    const rejectedForRuntime = commitProposal(permitted, registry, bodyFactsProposal(), metadata);
+    expect(rejectedForRuntime).toMatchObject({
+      accepted: false,
+      reason: { code: "unsupported_effect" },
+    });
+  });
 });
+
+function bodyFactsProposal(): EffectProposal {
+  return {
+    effects: [
+      {
+        type: "set_body_facts",
+        agentId: "alice" as never,
+        permission: "body_facts_write",
+        bodyFacts: { schemaVersion: 1 },
+      },
+    ],
+  };
+}
+
+function withOwningOperation<T extends ReturnType<typeof simulationTestWorld>>(
+  world: T,
+  operationId: string,
+): T {
+  const agent = world.agents.get("alice" as never)!;
+  return {
+    ...world,
+    agents: new Map(world.agents).set(agent.id, {
+      ...agent,
+      activeOperations: new Map(agent.activeOperations).set(metadata.correlationId as never, {
+        operationId,
+      } as never),
+    }),
+  } as T;
+}

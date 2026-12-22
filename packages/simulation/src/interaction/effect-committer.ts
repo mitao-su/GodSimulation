@@ -267,8 +267,20 @@ export function commitProposal(
         if (!agent) {
           return rejected(world, effectIndex, "unknown_agent", `Unknown agent ${effect.agentId}`);
         }
+        const sourceOperation = agent.activeOperations.get(metadata.correlationId as never);
+        if (!sourceOperation) {
+          return rejected(
+            world,
+            effectIndex,
+            "permission_denied",
+            `Effect has no owning operation for ${metadata.correlationId}`,
+          );
+        }
         try {
-          assertEffectPermission(effect, readDeclaredEffectPermissions(registry, agent));
+          assertEffectPermission(
+            effect,
+            readDeclaredEffectPermissions(registry, agent, sourceOperation.operationId),
+          );
         } catch (error) {
           return rejected(
             world,
