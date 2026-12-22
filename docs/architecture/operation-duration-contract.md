@@ -78,7 +78,8 @@ AGENTS.md 已固定的关键架构事实（本文不重新定义）：
 `fixed(totalTicks: 1)` 而不动说明书与规则集，会同时违反：
 
 - 说明书是模型通过 `read` 看到的静态用法（约束 73/75），它仍在告诉模型该操作时长不确定；
-- 数值 `1` 散落在业务代码中，违反约束 34/52 与 AGENTS.md §6 的策略字面量门禁。
+- 数值 `1` 散落在业务代码中，违反约束 34/52 与 AGENTS.md §6 的数值来源规范，并会被
+  `pnpm lint:policy`（`scripts/check-simulation-policy-literals.mjs`）静态门禁拦截。
 
 反过来，若只往规则集加 `operations.speak.durationTicks` 却没人消费，就是 4.2 的翻版。
 
