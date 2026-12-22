@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "@playwright/test";
 
+import { allocateFreePort } from "./test-app";
+
 const projectRoot = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 
 function captureOutput(child: ChildProcessWithoutNullStreams): () => string {
@@ -34,7 +36,7 @@ async function waitForExit(child: ChildProcessWithoutNullStreams): Promise<void>
 
 test("starts the production server and worker bundles without a TypeScript loader", async () => {
   const dataDirectory = await mkdtemp(join(tmpdir(), "god-sim-production-"));
-  const port = 4_415;
+  const port = await allocateFreePort();
   const child = spawn(
     process.execPath,
     ["--enable-source-maps", "apps/local-server/dist/index.js"],

@@ -6,7 +6,7 @@ import { launchTestApp, type RunningTestApp } from "./test-app";
 let app: RunningTestApp;
 
 test.beforeAll(async () => {
-  app = await launchTestApp("review-mode", 4_413);
+  app = await launchTestApp("review-mode");
 });
 
 test.afterAll(async () => {
