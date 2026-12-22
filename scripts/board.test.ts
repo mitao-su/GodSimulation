@@ -67,6 +67,7 @@ describe("board entry format", () => {
     expect(parseEntry("alice：你好：世界")).toEqual({ name: "alice", content: "你好：世界" });
     expect(parseEntry(" 管理员 : 你好 ")).toEqual({ name: "管理员", content: "你好" });
     expect(parseEntry("café_2：hi")).toEqual({ name: "café_2", content: "hi" });
+    expect(parseEntry("１号：hi")).toEqual({ name: "１号", content: "hi" });
     expect(parseEntry(" alice :  hello world ")).toEqual({
       name: "alice",
       content: "hello world",
@@ -80,6 +81,8 @@ describe("board entry format", () => {
     ["：content", /name 不合法/],
     ["al ice：content", /name 不合法/],
     ["../alice：content", /name 不合法/],
+    ["🚀：hi", /name 不合法/],
+    ["-alice：content", /name 不合法/],
     ["alice：   ", /content 不能为空/],
     ["alice：line1\nline2", /单行/],
   ])("rejects malformed entry %j", (input, pattern) => {
