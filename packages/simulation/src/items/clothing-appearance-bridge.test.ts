@@ -126,6 +126,32 @@ describe("clothing appearance bridge", () => {
     expect(discarded.agents).toEqual(before.agents);
   });
 
+  it("rejects a staged appearance whose wornItemIds disagree with the transferred ownership", () => {
+    const base = appearanceAfter();
+    const missing = AppearanceAfterSchema.parse({
+      ...base,
+      appearance: { ...base.appearance, wornItemIds: [] },
+    });
+    const extra = AppearanceAfterSchema.parse({
+      ...base,
+      appearance: {
+        ...base.appearance,
+        wornItemIds: [shirtId, EntityIdSchema.parse("other-item")],
+      },
+    });
+    for (const mismatched of [missing, extra]) {
+      const before = state("carried");
+      const staged = stageClothingAppearance(before, call, mismatched);
+      expect(() => completeClothingAppearance(staged, input("wear"))).toThrow(
+        /Appearance wornItemIds do not match ownership/,
+      );
+      // 校验失败不产生状态变化：权威外观、归属与待提交快照都保持原样。
+      expect(staged.items).toEqual(before.items);
+      expect(staged.agents).toEqual(before.agents);
+      expect(staged.pending.get(call)).toEqual(mismatched);
+    }
+  });
+
   it("rejects completion with no staged snapshot and a failed validation", () => {
     expect(() => completeClothingAppearance(state("carried"), input("wear"))).toThrow(/No staged/);
     const staged = stageClothingAppearance(state("carried"), call, appearanceAfter());

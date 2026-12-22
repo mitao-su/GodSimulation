@@ -21,7 +21,10 @@ import {
   type ClothingTransitionFailureCode,
   type ClothingTransitionResult,
 } from "./clothing-transition";
-import type { ItemAppearanceRuntimeState } from "./item-appearance-state";
+import {
+  assertItemAppearanceInvariants,
+  type ItemAppearanceRuntimeState,
+} from "./item-appearance-state";
 
 /** 单一权威状态：物品归属与权威外观共用一份 agents/快照，不建立平行状态。 */
 export interface ClothingAppearanceState {
@@ -130,8 +133,8 @@ export function completeClothingAppearance(
     input.callId,
     { agentId: input.agentId, validate: input.validate },
   );
-  return {
-    kind: "completed",
-    state: combine({ ...transition.state, agents: committed.agents }, committed),
-  };
+  const completed = combine({ ...transition.state, agents: committed.agents }, committed);
+  // 返回完成结果前复核最终状态：外观快照引用的穿着集合必须与转移后的物品归属一致。
+  assertItemAppearanceInvariants(itemState(completed), input.capacityLimit);
+  return { kind: "completed", state: completed };
 }
