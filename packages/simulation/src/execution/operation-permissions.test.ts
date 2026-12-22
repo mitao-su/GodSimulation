@@ -7,11 +7,11 @@ import { readDeclaredEffectPermissions } from "./operation-permissions";
 describe("readDeclaredEffectPermissions", () => {
   const agent = simulationTestWorld().agents.get("alice" as never)!;
 
-  it("returns no permissions when the agent definition declares none", () => {
-    expect(readDeclaredEffectPermissions(testPluginRegistry, agent)).toEqual([]);
+  it("returns no permissions when the owning operation declares none", () => {
+    expect(readDeclaredEffectPermissions(testPluginRegistry, agent, "core.move")).toEqual([]);
   });
 
-  it("reads permissions only from mounted operation declarations", () => {
+  it("reads permissions only from the specified operation declaration", () => {
     const registry = {
       getAgent: () => ({
         definition: {
@@ -22,7 +22,10 @@ describe("readDeclaredEffectPermissions", () => {
         },
       }),
     } as unknown as PluginRegistry;
-    expect(readDeclaredEffectPermissions(registry, agent)).toEqual(["body_facts_write"]);
+    expect(readDeclaredEffectPermissions(registry, agent, "core.wait")).toEqual([
+      "body_facts_write",
+    ]);
+    expect(readDeclaredEffectPermissions(registry, agent, "core.think")).toEqual([]);
   });
 
   it("rejects an unknown permission value on the declaration side", () => {
@@ -33,6 +36,12 @@ describe("readDeclaredEffectPermissions", () => {
         },
       }),
     } as unknown as PluginRegistry;
-    expect(() => readDeclaredEffectPermissions(registry, agent)).toThrow();
+    expect(() => readDeclaredEffectPermissions(registry, agent, "core.wait")).toThrow();
+  });
+
+  it("rejects an operation that is not mounted on the agent definition", () => {
+    expect(() =>
+      readDeclaredEffectPermissions(testPluginRegistry, agent, "core.unmounted"),
+    ).toThrow(/not mounted/);
   });
 });
