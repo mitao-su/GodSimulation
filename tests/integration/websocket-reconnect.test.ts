@@ -78,6 +78,39 @@ async function connectAndReadInitial(app: Awaited<ReturnType<typeof createLocalS
   return { socket, initialMessage: await initialMessage };
 }
 
+async function startedSession(): Promise<{
+  worker: FakeWorker;
+  session: SessionCoordinator;
+}> {
+  const worker = new FakeWorker();
+  const session = new SessionCoordinator({
+    worker,
+    decisionProvider: {
+      async decide() {
+        throw new Error("No decision expected in this test");
+      },
+    },
+    persistence: PersistenceWriter.inMemory(),
+    modelId: "fixed-test",
+  });
+  await session.start();
+  worker.emit({ type: "world_view", view: worldView() });
+  await vi.waitFor(() => expect(session.getView()?.revision).toBe(1));
+  return { worker, session };
+}
+
+function wsCommand(commandId: string) {
+  return {
+    schemaVersion: 1,
+    commandId,
+    worldId: "starter-world",
+    expectedWorldVersion: 1,
+    issuedAtRealTime: "2026-08-31T00:00:00.000Z",
+    type: "set_review_mode",
+    enabled: false,
+  };
+}
+
 describe("local browser transport", () => {
   it("reconnects to the same session and immediately restores the latest view", async () => {
     const worker = new FakeWorker();
@@ -168,6 +201,53 @@ describe("local browser transport", () => {
           command: expect.objectContaining({ type: "set_review_mode", enabled: false }),
         }),
       );
+    } finally {
+      await app.close();
+      await session.stop();
+    }
+  });
+
+  it("forwards parsed websocket commands in order", async () => {
+    const { worker, session } = await startedSession();
+    const app = await createLocalServerApp({ session, logger: false });
+    try {
+      const { socket } = await connectAndReadInitial(app);
+      const first = wsCommand("command:ws:1");
+      const second = wsCommand("command:ws:2");
+      socket.send(JSON.stringify(first));
+      socket.send(JSON.stringify(second));
+
+      await vi.waitFor(() =>
+        expect(worker.sent.filter((message) => message.type === "world_command")).toHaveLength(2),
+      );
+      expect(worker.sent.filter((message) => message.type === "world_command")).toEqual([
+        { type: "world_command", command: first },
+        { type: "world_command", command: second },
+      ]);
+      socket.close();
+    } finally {
+      await app.close();
+      await session.stop();
+    }
+  });
+
+  it("closes the websocket with 1008 when a websocket command is invalid", async () => {
+    const { worker, session } = await startedSession();
+    const app = await createLocalServerApp({ session, logger: false });
+    try {
+      let resolveClose!: (code: number) => void;
+      const closed = new Promise<number>((resolve) => {
+        resolveClose = resolve;
+      });
+      const socket = await app.injectWS("/api/events", {}, {
+        onInit(ws) {
+          ws.once("close", (code: number) => resolveClose(code));
+        },
+      });
+      socket.send("{not-json");
+
+      expect(await closed).toBe(1008);
+      expect(worker.sent.filter((message) => message.type === "world_command")).toEqual([]);
     } finally {
       await app.close();
       await session.stop();
