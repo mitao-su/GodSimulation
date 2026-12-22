@@ -8,11 +8,13 @@
 
 ---
 
-## 1. 开工三铁律
+## 1. 开工铁律
 
 1. **所有与 GitHub 的通信走代理 `socks5://127.0.0.1:7897`**（git push/pull/fetch、gh、对 api.github.com 的 curl 全部包含）。
-2. **新功能必须从最新 `main` 切新分支**，禁止在 main 或过期分支上直接施工。
-3. **每完成一个功能必须规范提 PR 并等待合入**，不自 merge、不堆未审分支。
+2. **所有 agent 的修改只允许发生在自己 `name` 的 worktree `.worktree/<name>` 内**，禁止直接修改仓库主工作树；`name` 同时用于 worktree 目录名与留言板署名（见 §5.1）。
+3. **协作沟通只走根目录只读留言板 `BOARD.md`**：只可读取，禁止直接编辑、覆盖或删除；追加内容只能调用工具 `add`：`pnpm board add "name：content"`（见 §5.1）。
+4. **新功能必须从最新 `main` 切新分支**，禁止在 main 或过期分支上直接施工。
+5. **每完成一个功能必须规范提 PR 并等待合入**，不自 merge、不堆未审分支。
 
 ---
 
@@ -106,30 +108,51 @@ export GH_TOKEN=$(echo -e "protocol=https\nhost=github.com\n" | git credential f
 
 ---
 
-## 5. 并行开发准则（多 worktree 施工）
+## 5. 多 agent 协作架构与并行开发准则（多 worktree 施工）
 
-施工总编排见 `docs/architecture/character-context-parallel-waves.md`（下称「Wave 编排」）；验收基线与勾选规则见 `docs/architecture/character-context-implementation-todo.md`（下称「TODO」）。并行纪律浓缩如下：
+本仓库支持多个 agent 并行施工，只依赖两件共享设施：**按 agent 名字隔离的 worktree** 与 **根目录只读留言板**。施工总编排见 `docs/architecture/character-context-parallel-waves.md`（下称「Wave 编排」）；验收基线与勾选规则见 `docs/architecture/character-context-implementation-todo.md`（下称「TODO」）。
 
-### 三层纪律
+### 5.1 Agent 身份、worktree 与留言板
+
+**身份与 worktree**
+
+- 每个 agent 必须有一个固定、唯一的 `name`（仅含字母、数字与 `._-`，以字母或数字开头，例如 `alice`、`codex-2`）。`name` 同时是 worktree 目录名和留言板署名。
+- **所有 agent 的修改（编辑文件、生成产物、提交）都必须发生在自己的 worktree `.worktree/<name>` 内。** 禁止直接修改仓库主工作树；禁止进入或改动其他 agent 的 `.worktree/<other>`；发现别人的改动不要 reset / checkout / 覆盖，停下来在留言板留言报告。
+- 一个 agent 同一时间只在自己的 worktree 里服务一条分支。PR 合入后继续下一片时，先移除旧 worktree，再从最新 `origin/main` 重建同名 worktree 与新分支。`.worktree/` 已被 `.gitignore` 忽略，不入库。
+
+```bash
+# 在主工作树根执行：同步 main，并为自己的 name 建 worktree（分支命名仍按 Wave 编排）
+git fetch origin && git -c http.proxy=socks5://127.0.0.1:7897 pull
+git worktree add .worktree/<name> -b <branch> origin/main
+
+# 施工目录即 .worktree/<name>；进入后按需执行 pnpm install 安装依赖。
+```
+
+**留言板（`BOARD.md`）**
+
+- 位置：主工作树根目录 `BOARD.md`（git 忽略，不入库）。所有 agent 均可读；在自己的 worktree 里读取用 `../../BOARD.md`。
+- **只读**：所有 agent 只能读取留言板，禁止用编辑器、重定向或脚本直接写入、覆盖、删除留言板（文件常态带只读属性，由工具维护）。
+- **追加内容只能调用配套工具 `add`**：
+
+```bash
+pnpm board add "name：content"
+# 等价（任何 worktree / 目录内均可执行，始终写入主工作树根的 BOARD.md）：
+node scripts/board.mjs add "name：content"
+```
+
+- 输入样式固定为单行 `name：content`：`name` 必须等于留言 agent 的 `name`（在 `.worktree/<name>` 内调用时，工具会校验署名与目录名一致）；`content` 为单行内容，不能含换行符；全角 `：` 与半角 `:` 均可识别，落盘统一为 `name：content\n`。
+- 工具只做追加：在留言板末尾追加一行 `name：content\n`，绝不改写已有记录；首次调用会自动创建带说明头的 `BOARD.md`。工具执行失败就修工具，禁止绕过它直接写留言板。
+- 留言板用于同步进度、声明文件占用冲突、报告阻塞与交接；正式决策仍以文档与 PR 为准。
+
+### 5.2 三层纪律
 
 1. **接口先行**：每层启动时先把跨轨引用的类型/接口骨架以最小 PR 合入 main，各 worktree 随即 rebase。骨架只含类型、Schema、空实现，不含行为逻辑。
 2. **文件所有权**：严格按 Wave 编排中轨线卡的「主写 / 只读 / 禁碰」执行。`packages/protocol`、`packages/simulation` 是冲突高发区；桶文件 `index.ts` 的导出追加冲突留到层末合并统一整理。**快照 schema 每层只有唯一 owner，版本号每层只升一次。**
 3. **层末汇合**：轨线完成 → 提 PR → 全量验证绿 → 合入 main → 合并人在 TODO 勾选对应条目（TODO 维护规则：只有验收测试证明完成才许勾选）→ 下一层从合并后的 main 切出。**禁止基于未合并的上游分支开工。**
 
-### worktree 实操
-
-```bash
-# 从最新 main 切轨线分支（命名：wave<N>/<轨线号>-<slug>）
-git fetch origin && git -c http.proxy=socks5://127.0.0.1:7897 pull
-git worktree add ../GodSimulation-wt/w2a-items -b wave2/w2a-item-appearance origin/main
-
-# 施工目录即 ../GodSimulation-wt/w2a-items；
-# 进入 worktree 后按需执行 pnpm install 安装依赖。
-```
-
-- 一个轨线 = 一个 worktree = 一条分支 = 最终一个 PR。不串轨、不带私货。
-- 开工先读：本文件 → `PHILOSOPHY.md` → TODO 对应阶段 → Wave 编排中你的轨线卡。
-- 合并冲突只许在自己的所有权范围内解决；碰到别人地盘的冲突，停下来报告，不猜。
+- 一个 agent / 一条轨线 = 自己的 worktree（`.worktree/<name>`）= 一条分支 = 最终一个 PR。不串轨、不带私货。
+- 开工先读：本文件 → `PHILOSOPHY.md` → TODO 对应阶段 → Wave 编排中你的轨线卡；动工前先读根目录 `BOARD.md` 了解其他 agent 的最新留言。
+- 合并冲突只许在自己的所有权范围内解决；碰到别人地盘的冲突，停下来报告，不猜，并在留言板留言。
 
 ---
 
@@ -141,7 +164,7 @@ git worktree add ../GodSimulation-wt/w2a-items -b wave2/w2a-item-appearance orig
 - **错误分类**：游戏内 `domain_failure` 只能来自 operation 预注册的封闭失败码目录；插件异常、Schema 错误、不变量破坏一律 `technical_failure`。**禁止按错误消息字符串分类。**
 - **提交信息**：Conventional Commits 前缀（`feat:` / `fix:` / `refactor:` / `test:` / `docs:` / `chore:`）。
 - **注释与文档**：简体中文；代码标识符保留英文。
-- **永不提交**：`private/`、`free_model.local`、`data/`、`workspace/`、任何密钥或真实 API 响应录制（.gitignore 已覆盖，提交前 `git status` 自查）。
+- **永不提交**：`private/`、`free_model.local`、`data/`、`workspace/`、`.worktree/`、`BOARD.md`、任何密钥或真实 API 响应录制（.gitignore 已覆盖，提交前 `git status` 自查）。
 - **HANDS 槽位已删除**：手部行为全归 `BODY`（行为约束 #6）。不要按任何旧稿重新引入第三轨道。
 
 ### 关键架构事实（避免按直觉改坏运行时）
@@ -186,6 +209,8 @@ git worktree add ../GodSimulation-wt/w2a-items -b wave2/w2a-item-appearance orig
 
 - [ ] 读完：本文件 → `PHILOSOPHY.md` → **TODO 对应阶段的全部条目 + 第 1 节被其引用的约束编号**（见 §6「行为契约的唯一出处」）→ Wave 编排轨线卡
 - [ ] 逐条确认约束 70-78 中哪些影响自己这一轨，并在开工前写进自己的实现方案（这些是新契约，与旧代码现状不一致，不复述在本文件里）
+- [ ] 已确认自己的 `name`，所有修改只在 `.worktree/<name>` 内进行（未直接改主工作树；worktree 见 §5.1）
+- [ ] 已读根目录 `BOARD.md`；需要留言时只用 `pnpm board add "name：content"` 追加，不直接编辑留言板
 - [ ] worktree 从最新 main 切出，已 rebase 当层接口先行 PR
 - [ ] 确认自己的文件所有权范围与快照 schema owner
 - [ ] 代理环境变量已就位（§4）

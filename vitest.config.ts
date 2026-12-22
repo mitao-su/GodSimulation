@@ -21,7 +21,7 @@ export default defineConfig({
   },
   test: {
     clearMocks: true,
-    exclude: [...configDefaults.exclude, "**/.worktrees/**"],
+    exclude: [...configDefaults.exclude, "**/.worktree/**", "**/.worktrees/**"],
     include: ["**/*.test.{ts,tsx}"],
     passWithNoTests: false,
     restoreMocks: true,

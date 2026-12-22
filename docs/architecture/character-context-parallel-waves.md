@@ -48,7 +48,7 @@
 - 接口分支：`wave<N>/w<N>if-<slug>`。
 - 实现分支：`wave<N>/w<N><track>-<slug>`；拆分 PR 用 `-p1`、`-p2`。
 - 集成分支：`wave<N>/w<N>x-integration`。
-- 一个 worktree 同时只服务一条分支。PR 合入后若继续下一片，删除旧 worktree，再从最新 `origin/main` 建新分支。
+- 每个 agent 固定使用自己的 `name` 建造 worktree `.worktree/<name>`（见 AGENTS.md §5）；一个 worktree 同时只服务一条分支。PR 合入后若继续下一片，删除旧 worktree，再从最新 `origin/main` 建新分支。
 
 ### 2.3 TODO 勾选
 

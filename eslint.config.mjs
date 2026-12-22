@@ -5,6 +5,7 @@ export default tseslint.config(
   {
     ignores: [
       ".workbuddy/**",
+      ".worktree/**",
       ".worktrees/**",
       "**/dist/**",
       "**/dist-types/**",

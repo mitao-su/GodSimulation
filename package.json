@@ -12,6 +12,7 @@
   },
   "scripts": {
     "audit:history": "node scripts/audit-world-history.mjs",
+    "board": "node scripts/board.mjs",
     "build": "pnpm -r --if-present build",
     "build:plugins": "pnpm --filter ./plugins/* build",
     "dev": "pnpm build:plugins && concurrently -k -n server,web \"pnpm --filter @god-sim/local-server dev\" \"pnpm --filter @god-sim/web dev\"",

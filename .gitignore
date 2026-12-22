@@ -1,4 +1,7 @@
+# 多 agent 协作：各 agent 的 worktree 与主工作树根留言板均不入库
+.worktree/
 .worktrees/
+/BOARD.md
 .superpowers/
 workspace/
 free_model.local
