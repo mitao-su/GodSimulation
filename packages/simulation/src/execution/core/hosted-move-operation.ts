@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  compareStableIds,
   OperationDurationSchema,
   OperationDomainFailureSchema,
   type JsonObject,
@@ -172,7 +173,7 @@ export function tickHostedMove(
   const destination = route.path[1];
   if (!destination) throw new Error("Move route has no next cell before arrival");
   const blocker = spatial.blockingObjectsAt(destination, context.agentId)
-    .slice().sort((left, right) => left.id.localeCompare(right.id))[0];
+    .slice().sort((left, right) => compareStableIds(left.id, right.id))[0];
   if (blocker) {
     const definition = context.registry.getObject(blocker.definitionId)!.definition;
     const interaction = definition.interactions.find((entry) => entry.id === definition.traversal?.interactionId);

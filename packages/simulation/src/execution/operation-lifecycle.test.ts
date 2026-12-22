@@ -86,6 +86,19 @@ function moveWithObservations(
 }
 
 describe("operation lifecycle results", () => {
+  it("fuses agents in code-unit ID order regardless of ICU collation", () => {
+    const ids = ["Alice", "a.b"] as const;
+    expect(() =>
+      recordFuseResults(
+        simulationTestWorld(),
+        testPluginRegistry,
+        [...ids] as never,
+        { causationId: "test:fuse", correlationId: "test:fuse" },
+      ),
+    ).toThrow(/Cannot fuse unknown agent Alice/);
+    expect([...ids].sort((left, right) => left.localeCompare(right))).toEqual(["a.b", "Alice"]);
+  });
+
   it("invokes fuse through the registered operation and emits a nonterminal receipt", () => {
     const operation = moveWithObservations([
       { entityId: "wall-1", kind: "object", summary: "Wall" },
