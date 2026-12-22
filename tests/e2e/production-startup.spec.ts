@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "@playwright/test";
 
-import { allocateFreePort } from "./test-app";
+import { retryOnPortCollision } from "./test-app";
 
 const projectRoot = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 
@@ -35,49 +35,50 @@ async function waitForExit(child: ChildProcessWithoutNullStreams): Promise<void>
 }
 
 test("starts the production server and worker bundles without a TypeScript loader", async () => {
-  const dataDirectory = await mkdtemp(join(tmpdir(), "god-sim-production-"));
-  const port = await allocateFreePort();
-  const child = spawn(
-    process.execPath,
-    ["--enable-source-maps", "apps/local-server/dist/index.js"],
-    {
-      cwd: projectRoot,
-      env: {
-        ...process.env,
-        GOD_SIM_DATABASE: join(dataDirectory, "timeline.sqlite"),
-        GOD_SIM_DECISION_PROVIDER: "fixed",
-        GOD_SIM_LOG: join(dataDirectory, "local-server.ndjson"),
-        GOD_SIM_PORT: String(port),
-        GOD_SIM_WORKER_ENTRY: "apps/simulation-worker/dist/index.js",
-      },
-      stdio: "pipe",
-      windowsHide: true,
-    },
-  );
-  const readOutput = captureOutput(child);
-
-  try {
-    await expect
-      .poll(
-        async () => {
-          if (child.exitCode !== null) {
-            throw new Error(`Production app exited with code ${child.exitCode}:\n${readOutput()}`);
-          }
-          try {
-            return (await fetch(`http://127.0.0.1:${port}/api/health`)).status;
-          } catch {
-            return 0;
-          }
+  await retryOnPortCollision(async (port) => {
+    const dataDirectory = await mkdtemp(join(tmpdir(), "god-sim-production-"));
+    const child = spawn(
+      process.execPath,
+      ["--enable-source-maps", "apps/local-server/dist/index.js"],
+      {
+        cwd: projectRoot,
+        env: {
+          ...process.env,
+          GOD_SIM_DATABASE: join(dataDirectory, "timeline.sqlite"),
+          GOD_SIM_DECISION_PROVIDER: "fixed",
+          GOD_SIM_LOG: join(dataDirectory, "local-server.ndjson"),
+          GOD_SIM_PORT: String(port),
+          GOD_SIM_WORKER_ENTRY: "apps/simulation-worker/dist/index.js",
         },
-        { timeout: 15_000 },
-      )
-      .toBe(200);
-    const response = await fetch(`http://127.0.0.1:${port}/api/world`);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ worldId: "starter-world", worldTick: 0 });
-  } finally {
-    if (child.exitCode === null) child.kill();
-    await waitForExit(child);
-    await rm(dataDirectory, { recursive: true, force: true });
-  }
+        stdio: "pipe",
+        windowsHide: true,
+      },
+    );
+    const readOutput = captureOutput(child);
+
+    try {
+      await expect
+        .poll(
+          async () => {
+            if (child.exitCode !== null) {
+              throw new Error(`Production app exited with code ${child.exitCode}:\n${readOutput()}`);
+            }
+            try {
+              return (await fetch(`http://127.0.0.1:${port}/api/health`)).status;
+            } catch {
+              return 0;
+            }
+          },
+          { timeout: 15_000 },
+        )
+        .toBe(200);
+      const response = await fetch(`http://127.0.0.1:${port}/api/world`);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ worldId: "starter-world", worldTick: 0 });
+    } finally {
+      if (child.exitCode === null) child.kill();
+      await waitForExit(child);
+      await rm(dataDirectory, { recursive: true, force: true });
+    }
+  });
 });
