@@ -66,6 +66,7 @@ export interface SimulationOptions {
   readonly reviewRequired?: boolean;
   readonly seed?: number;
   readonly pluginLockHash?: string;
+  readonly now?: () => string;
 }
 
 export interface SimulationRestoreOptions {
@@ -73,6 +74,7 @@ export interface SimulationRestoreOptions {
   readonly worldDefinition: unknown;
   readonly plugins: readonly GamePlugin[];
   readonly simulationRulesLock: SimulationRulesLock;
+  readonly now?: () => string;
 }
 
 export interface AdoptedDecision {
@@ -170,6 +172,7 @@ class DeterministicSimulationEngine implements SimulationEngine {
     readonly eventCount: number;
   } | null = null;
   #recentEvents: DomainEvent[] = [];
+  readonly #now: () => string;
   #revision = 0;
   #stopped = false;
 
@@ -177,9 +180,11 @@ class DeterministicSimulationEngine implements SimulationEngine {
     world: WorldState,
     registry: SimulationRegistry,
     initialPerceptions: readonly InitialPerceptionSeed[] | null,
+    now: () => string,
   ) {
     this.#world = world;
     this.#registry = registry;
+    this.#now = now;
 
     if (initialPerceptions === null) {
       this.#revision = 1;
@@ -296,7 +301,7 @@ class DeterministicSimulationEngine implements SimulationEngine {
         code: error.failure.code,
         message: error.failure.message,
         retryable: error.failure.retryable,
-        occurredAtRealTime: new Date().toISOString(),
+        occurredAtRealTime: this.#now(),
       });
       if (!recorded.accepted) throw new Error(recorded.reason);
       return this.getView();
@@ -724,6 +729,7 @@ export function createSimulation(options: SimulationOptions): SimulationEngine {
     loaded.world,
     registry,
     loaded.initialPerceptions,
+    options.now ?? (() => new Date().toISOString()),
   );
 }
 
@@ -738,5 +744,10 @@ export function restoreSimulation(options: SimulationRestoreOptions): Simulation
     options.worldDefinition,
     simulationRulesLock,
   );
-  return new DeterministicSimulationEngine(world, registry, null);
+  return new DeterministicSimulationEngine(
+    world,
+    registry,
+    null,
+    options.now ?? (() => new Date().toISOString()),
+  );
 }

@@ -83,6 +83,7 @@ export class WorkerMessageHandler {
       simulationRulesLock: message.simulationRulesLock,
       reviewRequired: message.reviewRequired,
       deterministicSeed: message.deterministicSeed,
+      now: this.#now,
       ...(message.restoredSnapshot === undefined
         ? {}
         : { restoredSnapshot: message.restoredSnapshot }),

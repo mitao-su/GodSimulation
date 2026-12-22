@@ -29,6 +29,7 @@ export interface WorldSessionOptions {
   readonly deterministicSeed: number;
   readonly restoredSnapshot?: WorldSnapshot;
   readonly emit: (message: WorkerToHostMessage) => void;
+  readonly now?: () => string;
 }
 
 function checkpointIdFor(snapshot: WorldSnapshot): CheckpointId {
@@ -72,6 +73,7 @@ export class WorldSession {
           worldDefinition: map,
           plugins: options.plugins,
           simulationRulesLock,
+          ...(options.now === undefined ? {} : { now: options.now }),
         })
       : createSimulation({
           worldDefinition: map,
@@ -80,6 +82,7 @@ export class WorldSession {
           reviewRequired: options.reviewRequired,
           seed: options.deterministicSeed,
           pluginLockHash: options.pluginLock.hash,
+          ...(options.now === undefined ? {} : { now: options.now }),
         });
     this.#emit = options.emit;
     if (options.restoredSnapshot) {
