@@ -216,4 +216,14 @@ export class DecisionRequestCoordinator {
   cancelAll(reason = "Session stopped"): void {
     for (const controller of this.#controllers.values()) controller.abort(new Error(reason));
   }
+
+  /**
+   * 决策周期结算后释放该 requestId 的纠错计数与已落库标记。
+   * 只能在周期关闭（视图把请求标为 ready/error）时调用；在 decide() 结束时删会让
+   * 迟到的重复请求重置纠错计数或重复落库。
+   */
+  settle(requestId: string): void {
+    this.#attempts.delete(requestId);
+    this.#persistedRequests.delete(requestId);
+  }
 }
