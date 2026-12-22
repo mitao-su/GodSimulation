@@ -1,4 +1,5 @@
 import {
+  compareStableIds,
   verifySimulationRulesLock,
   type AgentId,
   type SimulationRulesLock,
@@ -111,10 +112,10 @@ export function validateRestoredOperations(
   registry: SimulationRegistry,
 ): void {
   for (const [agentId, agent] of [...world.agents].sort(([left], [right]) =>
-    left.localeCompare(right),
+    compareStableIds(left, right),
   )) {
     for (const operation of [...agent.activeOperations.values()].sort(
-      (left, right) => left.callId.localeCompare(right.callId),
+      (left, right) => compareStableIds(left.callId, right.callId),
     )) {
       if (isOperationRuntimeCall(operation)) {
         validateRestoredHostedOperation(world, registry, agentId, operation);

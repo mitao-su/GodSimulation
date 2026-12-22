@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   AgentIdSchema,
+  compareStableIds,
   EventIdSchema,
   WorldSnapshotWithCausalHistorySchema,
   type EventId,
@@ -109,7 +110,8 @@ export function assertSnapshotCausality(
     if (
       previous &&
       (sequence < previous.sequence ||
-        (sequence === previous.sequence && eventId.localeCompare(previous.eventId) <= 0))
+        (sequence === previous.sequence &&
+          compareStableIds(eventId, previous.eventId) <= 0))
     ) {
       throw new Error("Snapshot causal Event IDs are not in deterministic order");
     }
