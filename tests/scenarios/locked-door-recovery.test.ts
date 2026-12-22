@@ -66,7 +66,7 @@ const passageDefinition: ObjectDefinition<PassageState> = {
       { x: 0, y: 1 },
     ],
   },
-  movement: { blocksMovement: (state) => !state.raised },
+  collision: { blocksMovement: (state) => !state.raised },
   vision: { blocksVision: (state) => !state.raised },
   traversal: { interactionId: "raise" },
   interactions: [

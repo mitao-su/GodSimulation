@@ -34,7 +34,11 @@ export type QueryContext = z.infer<typeof QueryContextSchema>;
 export const ObjectCapabilitiesSchema = CapabilityListSchema;
 export type ObjectCapabilities = z.infer<typeof ObjectCapabilitiesSchema>;
 
-export interface MovementCapability<State> {
+/**
+ * 家具/世界物体的碰撞裁决。几何占格仍由 `placement.footprint` 声明，
+ * 当前状态是否阻挡移动由该函数决定；occupancy 是独立的使用占用规则。
+ */
+export interface CollisionCapability<State> {
   blocksMovement(state: Readonly<State>, context: QueryContext): boolean;
 }
 
@@ -63,7 +67,7 @@ export interface ObjectDefinition<State = unknown> {
   initialState(): State;
   readonly resourceId: string;
   readonly placement: PlacementCapability;
-  readonly movement?: MovementCapability<State>;
+  readonly collision: CollisionCapability<State>;
   readonly vision?: VisionCapability<State>;
   readonly traversal?: AutomaticTraversalCapability;
   readonly occupancy?: OccupancyCapability<State>;

@@ -34,7 +34,7 @@ const wallDefinition: ObjectDefinition<Record<string, never>> = {
     footprint: [{ x: 0, y: 0 }],
     interactionOffsets: [{ x: 0, y: 1 }],
   },
-  movement: { blocksMovement: () => true },
+  collision: { blocksMovement: () => true },
   vision: { blocksVision: () => true },
   interactions: [],
   observe: () => ({ status: "solid", summary: "Wall", details: {} }),
@@ -65,7 +65,7 @@ const fridgeDefinition: ObjectDefinition<FridgeState> = {
     footprint: [{ x: 0, y: 0 }],
     interactionOffsets: [{ x: 0, y: 1 }],
   },
-  movement: { blocksMovement: () => true },
+  collision: { blocksMovement: () => true },
   occupancy: {
     capacity: 1,
     occupant: (state) => state.holder,

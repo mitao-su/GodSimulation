@@ -23,6 +23,7 @@ const testDoor: ObjectDefinition<{ open: boolean; locked: boolean }> = {
     footprint: [{ x: 0, y: 0 }],
     interactionOffsets: [{ x: 0, y: 1 }],
   },
+  collision: { blocksMovement: () => false },
   interactions: [],
   observe: (state) => ({
     status: state.open ? "open" : "closed",

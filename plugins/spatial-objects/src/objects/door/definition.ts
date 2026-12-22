@@ -22,7 +22,7 @@ export const doorDefinition: ObjectDefinition<DoorState> = {
       { x: 0, y: 1 },
     ],
   },
-  movement: {
+  collision: {
     blocksMovement: (state) => !state.open,
   },
   vision: {

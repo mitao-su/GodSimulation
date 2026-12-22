@@ -41,7 +41,7 @@ function countingResolverWorld() {
       footprint: [{ x: 0, y: 0 }],
       interactionOffsets: [{ x: 0, y: 1 }],
     },
-    movement: { blocksMovement: () => true },
+    collision: { blocksMovement: () => true },
     interactions: [
       {
         id: "use",
