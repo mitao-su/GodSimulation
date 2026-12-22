@@ -135,7 +135,7 @@ function validMap() {
         y: 0,
         width: 4,
         height: 4,
-        resourceId: "pixel-16-interiors.floor",
+        resourceId: "modern-pixel.floor",
         frameId: "wood",
       },
     ],
@@ -272,7 +272,7 @@ describe("loadWorldDefinition", () => {
         {
           id: "rug-1",
           position: { x: 4, y: 1 },
-          resourceId: "pixel-16-interiors.carpet",
+          resourceId: "modern-pixel.textiles",
           frameId: "blue",
           renderLayer: 5,
         },

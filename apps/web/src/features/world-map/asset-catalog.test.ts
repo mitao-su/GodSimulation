@@ -20,7 +20,7 @@ describe("asset catalog", () => {
           sheets: [],
           resources: [
             {
-              id: "pixel-16-interiors.floor",
+              id: "modern-pixel.floor",
               anchor: { x: 0, y: 0 },
               frames: {
                 default: {
@@ -47,7 +47,7 @@ describe("asset catalog", () => {
         sheets: [{ id: "tiles", file: "tiles.png", width: 32, height: 32 }],
         resources: [
           {
-            id: "pixel-16-interiors.floor",
+            id: "modern-pixel.floor",
             anchor: { x: 0, y: 0 },
             frames: {
               default: { sheetId: "tiles", x: 0, y: 0, width: 16, height: 16 },
@@ -58,7 +58,7 @@ describe("asset catalog", () => {
       animationManifest,
     );
 
-    expect(catalog.staticResources.get("pixel-16-interiors.floor")?.frames.default).toEqual({
+    expect(catalog.staticResources.get("modern-pixel.floor")?.frames.default).toEqual({
       sheetId: "tiles",
       x: 0,
       y: 0,
