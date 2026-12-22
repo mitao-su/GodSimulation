@@ -15,6 +15,7 @@ export default tseslint.config(
       "private/**",
       "test-results/**",
       "workspace/**",
+      "yule/**",
     ],
   },
   {
