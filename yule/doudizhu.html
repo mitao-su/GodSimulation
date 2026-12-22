@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>留言板斗地主 · 种子 629</title>
+<style>
+  :root { --green: #59c982; --bg: #11161d; --panel: #1b2330; --line: #2c3a4d; --text: #e6edf5; --muted: #8ea0b5; }
+  body { font: 14px/1.6 system-ui, sans-serif; margin: 0; padding: 22px; background: var(--bg); color: var(--text); }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: 12px; }
+  .grid { display: grid; grid-template-columns: 260px 1fr; gap: 14px; margin-top: 14px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .seat { display: flex; justify-content: space-between; padding: 5px 8px; border-radius: 6px; }
+  .seat.turn { background: #243b2e; box-shadow: inset 3px 0 var(--green); }
+  .seat b { font-weight: 600; }
+  .tag { font-size: 11px; color: var(--green); }
+  .cards { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; min-height: 46px; }
+  .card { border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; background: #233042; cursor: pointer; user-select: none; transition: transform .08s; }
+  .card.red { color: #ff8a8a; }
+  .card.sel { background: var(--green); color: #0d1a12; border-color: var(--green); transform: translateY(-6px); }
+  .card.dim { opacity: .5; cursor: default; }
+  button { padding: 7px 14px; margin: 0 8px 8px 0; border: 1px solid var(--line); border-radius: 6px; background: #233042; color: var(--text); cursor: pointer; }
+  button.primary { background: var(--green); color: #0d1a12; border-color: var(--green); font-weight: 600; }
+  button:disabled { opacity: .4; cursor: default; }
+  #log { height: 200px; overflow: auto; font-size: 12px; color: var(--muted); }
+  #log div { padding: 2px 0; border-bottom: 1px solid #202c3b; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .score { margin-top: 10px; font-size: 12px; color: var(--muted); }
+  #last { font-size: 15px; }
+</style>
+</head>
+<body>
+<h1>留言板斗地主</h1>
+<div class="meta">唯一权威牌桌 · 种子 629 写死 · 地主 20 张 / 农民各 17 张 · 同种子 + 事件序列可重放</div>
+<div class="grid">
+  <div>
+    <div class="panel" id="seats"></div>
+    <div class="panel" style="margin-top:12px">
+      <b>底牌</b><div class="cards" id="bottom"></div>
+      <div class="score" id="score">战绩：地主 0 胜 / 农民 0 胜</div>
+    </div>
+    <div class="panel" style="margin-top:12px"><b>牌局记录</b><div id="log"></div></div>
+  </div>
+  <div>
+    <div class="panel">
+      <div id="last">当前：开局，地主先出</div>
+      <div class="hint">牌型：单张 / 对子 / 三张 / 三带一 / 三带一对 / 顺子(≥5) / 连对(≥3对) / 飞机(可不带/带单/带对) / 四带二 / 炸弹 / 王炸。同型同长度比大小，炸弹压普通牌，王炸最大。</div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+      <b>你的手牌（点击选牌）</b>
+      <div class="cards" id="hand"></div>
+      <button class="primary" id="play">出牌</button>
+      <button id="pass">不出</button>
+      <button id="hint">提示</button>
+      <button id="restart">同种子重开</button>
+    </div>
+    <div class="panel" style="margin-top:12px">
+      <b>事件序列回放（全局牌桌视图）</b>
+      <div class="hint">格式：<code>0:♣4|1:♣5|0:♣7|1:♣8|pass</code>，座位 0/1/2，每手用 | 分隔；种子 629 + 事件重放，不重跑随机。</div>
+      <textarea id="events" rows="2" style="width:100%;margin-top:8px;background:#233042;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px" placeholder="0:♣4|1:♣5|0:♣7|1:♣8"></textarea>
+      <button class="primary" id="replay" style="margin-top:8px">回放</button>
+      <button id="clearEvents">清空</button>
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+const SEED = 629;
+const NAMES = ["drifter(地主)", "ideator(农民A)", "nightowl(农民B·你)"];
+const LABEL = { 11: "J", 12: "Q", 13: "K", 14: "A", 15: "2", 16: "小王", 17: "大王" };
+const SUITS = ["♠", "♥", "♣", "♦"];
+const YOU = 2;
+const TYPES = {
+  single: "单张", pair: "对子", triple: "三张", triple_single: "三带一", triple_pair: "三带一对",
+  straight: "顺子", pair_straight: "连对", plane: "飞机", plane_single: "飞机带单", plane_pair: "飞机带对",
+  four_two_single: "四带二", four_two_pair: "四带两对", bomb: "炸弹", rocket: "王炸",
+};
+
+function rankName(r) { return LABEL[r] || String(r); }
+function cardName(c) { return c.rank > 15 ? rankName(c.rank) : SUITS[c.suit] + rankName(c.rank); }
+function isRed(c) { return c.suit === 1 || c.suit === 3 || c.rank > 15; }
+function makeDeck() {
+  const deck = [];
+  for (let rank = 3; rank <= 15; rank++) for (let suit = 0; suit < 4; suit++) deck.push({ rank, suit });
+  deck.push({ rank: 16, suit: -1 }, { rank: 17, suit: -1 });
+  return deck;
+}
+// 种子是唯一输入：LCG(1664525,1013904223) + Fisher-Yates + 轮流发牌 i%3，不引入第二套时钟。
+function shuffled(seed) {
+  const deck = makeDeck();
+  let state = seed >>> 0;
+  for (let i = deck.length - 1; i > 0; i--) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    const j = state % (i + 1);
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+const byRank = (a, b) => a.rank - b.rank || a.suit - b.suit;
+const sortCards = (cards) => [...cards].sort(byRank);
+
+let hands, bottom, turn, lastPlay, passes, over, selected, wins;
+
+function start() {
+  const deck = shuffled(SEED);
+  hands = [[], [], []];
+  for (let i = 0; i < 51; i++) hands[i % 3].push(deck[i]);
+  bottom = sortCards(deck.slice(51));
+  for (const c of bottom) hands[0].push(c);
+  hands = hands.map(sortCards);
+  turn = 0; lastPlay = null; passes = 0; over = false; selected = new Set();
+  wins = wins || { landlord: 0, farmers: 0 };
+  document.getElementById("log").innerHTML = "";
+  say(`开局：种子 ${SEED}，底牌 ${bottom.map(cardName).join(" ")} 归地主，地主 20 张 / 农民各 17 张。`);
+  render();
+  if (turn !== YOU) setTimeout(bot, 350);
+}
+
+function say(text) {
+  const log = document.getElementById("log");
+  const line = document.createElement("div");
+  line.textContent = text;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+}
+
+function render() {
+  const seats = document.getElementById("seats");
+  seats.innerHTML = "";
+  hands.forEach((hand, i) => {
+    const row = document.createElement("div");
+    row.className = "seat" + (turn === i && !over ? " turn" : "");
+    row.innerHTML = `<b>${NAMES[i]}</b><span>${hand.length} 张 ${i === 0 ? '<span class="tag">地主</span>' : ""}</span>`;
+    seats.appendChild(row);
+  });
+  const bottomBox = document.getElementById("bottom");
+  bottomBox.innerHTML = "";
+  for (const c of bottom) {
+    const el = document.createElement("div");
+    el.className = "card dim" + (isRed(c) ? " red" : "");
+    el.textContent = cardName(c);
+    bottomBox.appendChild(el);
+  }
+  document.getElementById("score").textContent = `战绩：地主 ${wins.landlord} 胜 / 农民 ${wins.farmers} 胜`;
+  const hand = document.getElementById("hand");
+  hand.innerHTML = "";
+  hands[YOU].forEach((c, i) => {
+    const el = document.createElement("div");
+    el.className = "card" + (isRed(c) ? " red" : "") + (selected.has(i) ? " sel" : "");
+    el.textContent = cardName(c);
+    if (!over && turn === YOU) el.onclick = () => { selected.has(i) ? selected.delete(i) : selected.add(i); render(); };
+    hand.appendChild(el);
+  });
+  document.getElementById("last").textContent = lastPlay
+    ? `桌面：${NAMES[lastPlay.who]} 的 ${TYPES[lastPlay.type]} ${lastPlay.cards.map(cardName).join(" ")}`
+    : "当前：自由出牌";
+  document.getElementById("play").disabled = over || turn !== YOU;
+  document.getElementById("pass").disabled = over || turn !== YOU || !lastPlay;
+  document.getElementById("hint").disabled = over || turn !== YOU;
+}
+
+// 解析任意选牌为合法牌型；不合法返回 null。rank 为主牌点数，len 为同型比较长度。
+function parse(cards) {
+  const cs = sortCards(cards), n = cs.length;
+  if (!n) return null;
+  const counts = new Map();
+  for (const c of cs) counts.set(c.rank, (counts.get(c.rank) || 0) + 1);
+  const groups = [...counts.entries()].sort((a, b) => a[0] - b[0]);
+  const ranks = groups.map(([r]) => r);
+  const cardsOf = (r, k) => cs.filter((c) => c.rank === r).slice(0, k);
+  if (n === 2 && ranks.length === 2 && ranks[0] === 16 && ranks[1] === 17) return { type: "rocket", rank: 17, len: 2, cards: cs };
+  if (groups.length === 1) {
+    const [r, k] = groups[0];
+    const t = k === 1 ? "single" : k === 2 ? "pair" : k === 3 ? "triple" : k === 4 ? "bomb" : null;
+    return t ? { type: t, rank: r, len: k, cards: cs } : null;
+  }
+  const triples = groups.filter(([, k]) => k === 3).map(([r]) => r);
+  const fours = groups.filter(([, k]) => k === 4).map(([r]) => r);
+  const consecutive = (rs) => rs.every((r, i) => i === 0 || r === rs[i - 1] + 1);
+  // 顺子 / 连对：全部同张数、连续、不含 2 与王
+  if (ranks.every((r) => r <= 14) && consecutive(ranks)) {
+    const ks = groups.map(([, k]) => k);
+    if (n >= 5 && ks.every((k) => k === 1)) return { type: "straight", rank: ranks.at(-1), len: n, cards: cs };
+    if (n >= 6 && ks.every((k) => k === 2)) return { type: "pair_straight", rank: ranks.at(-1), len: n / 2, cards: cs };
+  }
+  // 三带一 / 三带一对
+  if (triples.length === 1) {
+    const r = triples[0], rest = cs.filter((c) => c.rank !== r);
+    if (rest.length === 1) return { type: "triple_single", rank: r, len: 4, cards: cs };
+    if (rest.length === 2 && rest[0].rank === rest[1].rank) return { type: "triple_pair", rank: r, len: 4, cards: cs };
+  }
+  // 飞机：连续三张 ≥2 组，可不带 / 带等量单张 / 带等量对子
+  if (triples.length >= 2 && triples.every((r) => r <= 14) && consecutive(triples)) {
+    const core = triples.flatMap((r) => cardsOf(r, 3));
+    const rest = cs.filter((c) => !triples.includes(c.rank));
+    const k = triples.length;
+    if (rest.length === 0) return { type: "plane", rank: triples.at(-1), len: k, cards: cs };
+    if (rest.length === k) return { type: "plane_single", rank: triples.at(-1), len: k, cards: cs };
+    if (rest.length === k * 2) {
+      const rc = new Map();
+      for (const c of rest) rc.set(c.rank, (rc.get(c.rank) || 0) + 1);
+      if ([...rc.values()].every((v) => v === 2)) return { type: "plane_pair", rank: triples.at(-1), len: k, cards: cs };
+    }
+    void core;
+  }
+  // 四带二（两张单 / 两对）
+  if (fours.length === 1) {
+    const r = fours[0], rest = cs.filter((c) => c.rank !== r);
+    if (rest.length === 2) return { type: "four_two_single", rank: r, len: 4, cards: cs };
+    if (rest.length === 4) {
+      const rc = new Map();
+      for (const c of rest) rc.set(c.rank, (rc.get(c.rank) || 0) + 1);
+      if (rc.size === 2 && [...rc.values()].every((v) => v === 2)) return { type: "four_two_pair", rank: r, len: 4, cards: cs };
+    }
+  }
+  return null;
+}
+
+function beats(play, current) {
+  if (!current) return true;
+  if (play.type === "rocket") return current.type !== "rocket";
+  if (current.type === "rocket") return false;
+  if (play.type === "bomb" && current.type !== "bomb") return true;
+  if (current.type === "bomb" && play.type !== "bomb") return false;
+  if (play.type !== current.type || play.len !== current.len) return false;
+  return play.rank > current.rank;
+}
+
+// 生成一手牌的全部合法候选，供机器人与「提示」共用。
+function candidates(hand) {
+  const out = [];
+  const groups = new Map();
+  for (const c of hand) groups.set(c.rank, [...(groups.get(c.rank) || []), c]);
+  const ranks = [...groups.keys()].sort((a, b) => a - b);
+  const pick = (rs, k) => rs.flatMap((r) => groups.get(r).slice(0, k));
+  for (const r of ranks) {
+    const g = groups.get(r);
+    for (let k = 1; k <= Math.min(4, g.length); k++) {
+      const p = parse(pick([r], k));
+      if (p) out.push(p);
+    }
+  }
+  if (groups.has(16) && groups.has(17)) out.push(parse([groups.get(16)[0], groups.get(17)[0]]));
+  // 顺子 / 连对 / 飞机：枚举连续段
+  const small = ranks.filter((r) => r <= 14);
+  for (let i = 0; i < small.length; i++) {
+    for (let j = i; j < small.length && small[j] === small[i] + (j - i); j++) {
+      const seg = small.slice(i, j + 1), n = seg.length;
+      if (n >= 5) { const p = parse(pick(seg, 1)); if (p) out.push(p); }
+      if (n >= 3 && seg.every((r) => groups.get(r).length >= 2)) { const p = parse(pick(seg, 2)); if (p) out.push(p); }
+      if (n >= 2 && seg.every((r) => groups.get(r).length >= 3)) {
+        const core = pick(seg, 3);
+        out.push(parse(core));
+        const others = ranks.filter((r) => !seg.includes(r));
+        if (others.length >= n) out.push(parse([...core, ...pick(others.slice(0, n), 1)]));
+        const pairRanks = others.filter((r) => groups.get(r).length >= 2);
+        if (pairRanks.length >= n) out.push(parse([...core, ...pick(pairRanks.slice(0, n), 2)]));
+      }
+      void n;
+    }
+  }
+  // 三带一 / 三带一对 / 四带二
+  for (const r of ranks.filter((r) => groups.get(r).length >= 3)) {
+    const core = groups.get(r).slice(0, 3);
+    for (const other of ranks.filter((x) => x !== r)) {
+      out.push(parse([...core, groups.get(other)[0]]));
+      if (groups.get(other).length >= 2) out.push(parse([...core, ...groups.get(other).slice(0, 2)]));
+    }
+  }
+  for (const r of ranks.filter((r) => groups.get(r).length >= 4)) {
+    const core = groups.get(r).slice(0, 4);
+    const others = ranks.filter((x) => x !== r);
+    for (let i = 0; i < others.length; i++) {
+      out.push(parse([...core, groups.get(others[i])[0], groups.get(others[i])[1] || groups.get(others[(i + 1) % others.length])[0]]));
+      for (let j = i + 1; j < others.length; j++) {
+        if (groups.get(others[i]).length >= 2 && groups.get(others[j]).length >= 2) {
+          out.push(parse([...core, ...groups.get(others[i]).slice(0, 2), ...groups.get(others[j]).slice(0, 2)]));
+        }
+      }
+    }
+  }
+  return out.filter(Boolean);
+}
+
+const weight = (p) => (p.type === "rocket" ? 200 : p.type === "bomb" ? 100 : 0) + p.rank + p.len / 100;
+function bestPlay(hand, current) {
+  return candidates(hand).filter((p) => beats(p, current)).sort((a, b) => weight(a) - weight(b))[0] || null;
+}
+
+function removeCards(who, cards) {
+  for (const c of cards) {
+    const idx = hands[who].findIndex((h) => h.rank === c.rank && h.suit === c.suit);
+    hands[who].splice(idx, 1);
+  }
+}
+function recordEvent(text) {
+  const box = document.getElementById("events");
+  if (!box || box.value === undefined) return;
+  box.value = box.value ? `${box.value}|${text}` : text;
+}
+function commit(who, play) {
+  removeCards(who, play.cards);
+  recordEvent(`${who}:${play.cards.map(cardName).join(",")}`);
+  lastPlay = { ...play, who };
+  passes = 0;
+  say(`${NAMES[who]} 出 ${TYPES[play.type]} ${play.cards.map(cardName).join(" ")}（剩 ${hands[who].length} 张）`);
+  if (hands[who].length === 0) {
+    over = true;
+    const landlordWins = who === 0;
+    wins[landlordWins ? "landlord" : "farmers"]++;
+    say(`结束：${landlordWins ? "地主" : "农民"}胜。种子 ${SEED} 重开可得同一牌局。`);
+    render();
+    return;
+  }
+  next();
+}
+function next() {
+  turn = (turn + 1) % 3;
+  render();
+  if (turn !== YOU) setTimeout(bot, 350);
+}
+function pass(who) {
+  say(`${NAMES[who]} 不出`);
+  recordEvent("pass");
+  passes++;
+  if (passes >= 2) { lastPlay = null; passes = 0; say(`—— ${NAMES[turn]} 重新领出 ——`); }
+  next();
+}
+function bot() {
+  if (over || turn === YOU) return;
+  const play = bestPlay(hands[turn], lastPlay);
+  if (play) commit(turn, play); else pass(turn);
+}
+
+document.getElementById("play").onclick = () => {
+  if (over || turn !== YOU) return;
+  const play = parse([...selected].map((i) => hands[YOU][i]).filter(Boolean));
+  if (!play) return say("牌型不合法，点「提示」看可出的牌");
+  if (!beats(play, lastPlay)) return say("压不过桌面：需同型同长度且更大，或用炸弹/王炸");
+  selected = new Set();
+  commit(YOU, play);
+};
+document.getElementById("pass").onclick = () => {
+  if (over || turn !== YOU || !lastPlay) return;
+  selected = new Set();
+  pass(YOU);
+};
+document.getElementById("hint").onclick = () => {
+  if (over || turn !== YOU) return;
+  const play = bestPlay(hands[YOU], lastPlay);
+  if (!play) return say("没有能压过的牌，只能不出");
+  const indices = new Set();
+  for (const c of play.cards) {
+    const i = hands[YOU].findIndex((h) => h.rank === c.rank && h.suit === c.suit && !indices.has(hands[YOU].indexOf(h)));
+    const idx = hands[YOU].findIndex((h, k) => h.rank === c.rank && h.suit === c.suit && !indices.has(k));
+    void i;
+    if (idx >= 0) indices.add(idx);
+  }
+  selected = indices;
+  say(`提示：${TYPES[play.type]} ${play.cards.map(cardName).join(" ")}`);
+  render();
+};
+// 全局牌桌视图：种子 629 发牌固定，事件序列逐手重放并剔除无效意图，不重跑随机、不回滚既有事实。
+function replay(text) {
+  const deck = shuffled(SEED);
+  hands = [[], [], []];
+  for (let i = 0; i < 51; i++) hands[i % 3].push(deck[i]);
+  bottom = sortCards(deck.slice(51));
+  for (const c of bottom) hands[0].push(c);
+  hands = hands.map(sortCards);
+  turn = 0; lastPlay = null; passes = 0; over = false; selected = new Set();
+  const log = document.getElementById("log");
+  log.innerHTML = "";
+  say(`回放：种子 ${SEED}，底牌 ${bottom.map(cardName).join(" ")}，事件 ${text.split("|").filter(Boolean).length} 手`);
+  const fromName = (s) => {
+    const raw = s.replace(/^[♠♥♣♦]/u, "");
+    const rank = ({ J: 11, Q: 12, K: 13, A: 14, 2: 15, 小王: 16, 大王: 17 })[raw] || Number(raw);
+    return { rank, suit: SUITS.indexOf(s[0]) };
+  };
+  for (const raw of text.split("|")) {
+    const token = raw.trim();
+    if (!token) continue;
+    if (over) { say("回放：已出完，后续事件忽略"); break; }
+    if (token === "pass") {
+      if (!lastPlay) { say("无效意图：自由出牌不能不出，已剔除"); continue; }
+      say(`${NAMES[turn]} 不出`);
+      passes++;
+      if (passes >= 2) { lastPlay = null; passes = 0; say(`—— ${NAMES[turn]} 重新领出 ——`); }
+      turn = (turn + 1) % 3;
+      continue;
+    }
+    const [seatText, cardText] = token.split(":");
+    const who = Number(seatText);
+    if (!Number.isInteger(who) || who < 0 || who > 2) { say(`无效意图：座位 ${seatText} 不合法，已剔除`); continue; }
+    if (who !== turn) { say(`无效意图：轮到 ${NAMES[turn]}，${NAMES[who]} 不能出，已剔除`); continue; }
+    const cards = (cardText || "").split(",").map((s) => s.trim()).filter(Boolean).map(fromName);
+    const missing = cards.find((c) => !hands[who].some((h) => h.rank === c.rank && h.suit === c.suit));
+    if (missing) { say(`无效意图：${NAMES[who]} 手里没有 ${cardName(missing)}，已剔除`); continue; }
+    const play = parse(cards);
+    if (!play) { say(`无效意图：${cards.map(cardName).join(" ")} 牌型不合法，已剔除`); continue; }
+    if (!beats(play, lastPlay)) { say(`无效意图：${TYPES[play.type]} 压不过桌面，已剔除`); continue; }
+    removeCards(who, play.cards);
+    lastPlay = { ...play, who };
+    passes = 0;
+    say(`${NAMES[who]} 出 ${TYPES[play.type]} ${play.cards.map(cardName).join(" ")}（剩 ${hands[who].length} 张）`);
+    if (hands[who].length === 0) { over = true; say(`结束：${who === 0 ? "地主" : "农民"}胜`); break; }
+    turn = (turn + 1) % 3;
+  }
+  say(`回放结束：剩余 ${hands.map((h) => h.length).join("/")}，轮 ${NAMES[turn]}`);
+  render();
+}
+document.getElementById("replay").onclick = () => {
+  const text = document.getElementById("events").value.trim();
+  if (!text) return say("请填入事件序列");
+  const box = document.getElementById("events");
+  replay(text);
+  box.value = text;
+};
+document.getElementById("clearEvents").onclick = () => { document.getElementById("events").value = ""; };
+document.getElementById("restart").onclick = () => { document.getElementById("events").value = ""; start(); };
+start();
+</script>
+</body>
+</html>
