@@ -25,3 +25,7 @@
 
 - LimeZu 素材包（购买后建议放 `workspace/external-assets/limezu-modern-interiors/`；该目录已被 gitignore，不会进仓库）。
 - 素材验证 mock（角色比例 + 观感确认）完成前不动 P0 代码。
+
+## 现状校准（2026-12-22，只标差异与现行出处，不改写下文历史结论）
+
+> 本文保留 2026-10-23 的调研结论作为历史快照。结论 4 的 LimeZu《Modern Interiors [16X16]》素材包与结论 5 的「先定素材库、再做风格验证 mock」路线，已被 PR #62 合入的现代像素方案取代：Starter Home 改用项目生成并修整的素材（见 [modern-pixel-apartment.md](modern-pixel-apartment.md)），素材随仓库分发，不再需要私有同步、缺失占位告警或付费素材采购；「原调研方案的后续事项」两段也随之失效。结论 1–3、6 仍是当时的调研记录，不作为现行契约；现行口径以 TODO 约束、AGENTS.md §6 与 overview.md 为准。
