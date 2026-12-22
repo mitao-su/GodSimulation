@@ -1,4 +1,5 @@
 import {
+  compareStableIds,
   DirectTaskDecisionSchema,
   EntityIdSchema,
   WorldViewSchema,
@@ -173,7 +174,7 @@ type WorldViewRegistry = PluginRegistry & HostedOperationRegistry;
 
 function renderEntities(world: WorldState, registry: WorldViewRegistry): WorldView["entities"] {
   const observerAgentId = [...world.agents.keys()].sort((left, right) =>
-    left.localeCompare(right),
+    compareStableIds(left, right),
   )[0];
   if (!observerAgentId) throw new Error("A world view requires at least one agent");
   const objects = [...world.objects.values()].map((object) => {
@@ -206,7 +207,9 @@ function renderEntities(world: WorldState, registry: WorldViewRegistry): WorldVi
       ...agentRenderPose(world, agent, registry),
     };
   });
-  return [...objects, ...agents].sort((left, right) => left.entityId.localeCompare(right.entityId));
+  return [...objects, ...agents].sort((left, right) =>
+    compareStableIds(left.entityId, right.entityId),
+  );
 }
 
 export function projectWorldView(
@@ -229,7 +232,7 @@ export function projectWorldView(
     map: mapView(world),
     entities: renderEntities(world, registry),
     agents: [...world.agents.values()]
-      .sort((left, right) => left.id.localeCompare(right.id))
+      .sort((left, right) => compareStableIds(left.id, right.id))
       .map((agent) => {
         return {
           agentId: agent.id,

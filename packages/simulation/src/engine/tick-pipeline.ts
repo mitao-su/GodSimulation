@@ -1,4 +1,5 @@
 import {
+  compareStableIds,
   JsonObjectSchema,
   type AgentId,
   type DecisionReason,
@@ -300,7 +301,7 @@ function processInteractions(
   const completedOperations: CompletedOperation[] = [];
 
   for (const request of [...operationResult.completionRequests].sort(
-    (left, right) => left.actionId.localeCompare(right.actionId),
+    (left, right) => compareStableIds(left.actionId, right.actionId),
   )) {
     const completed = completeInteraction(world, registry, request);
     world = completed.world;
@@ -544,7 +545,7 @@ export function refreshAllPerceptions(
   const conflicts: DecisionNeed[] = [];
   const observationsByAgent = new Map<AgentId, readonly OperationObservation[]>();
   for (const agentId of [...world.agents.keys()].sort((left, right) =>
-    left.localeCompare(right),
+    compareStableIds(left, right),
   )) {
     const scan = collectPerceptionCandidates(world, registry, agentId);
     observationsByAgent.set(agentId, scan.observations);
@@ -962,8 +963,8 @@ export function runTickPipeline(
 
   for (const termination of [...failed.terminations].sort(
     (left, right) =>
-      left.agentId.localeCompare(right.agentId) ||
-      left.operation.callId.localeCompare(right.operation.callId),
+      compareStableIds(left.agentId, right.agentId) ||
+      compareStableIds(left.operation.callId, right.operation.callId),
   )) {
     try {
       const written = recordOperationTermination(
@@ -994,8 +995,8 @@ export function runTickPipeline(
   }
   for (const completed of [...completedByCall.values()].sort(
     (left, right) =>
-      left.agentId.localeCompare(right.agentId) ||
-      left.callId.localeCompare(right.callId),
+      compareStableIds(left.agentId, right.agentId) ||
+      compareStableIds(left.callId, right.callId),
   )) {
     const snapshot = operationSnapshots.get(
       `${completed.agentId}:${completed.callId}`,
@@ -1041,7 +1042,7 @@ export function runTickPipeline(
     world,
     events,
     decisionNeeds: [...needs.values()].sort((left, right) =>
-      left.agentId.localeCompare(right.agentId),
+      compareStableIds(left.agentId, right.agentId),
     ),
   };
 }
