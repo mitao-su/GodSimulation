@@ -1,4 +1,5 @@
 import {
+  compareStableIds,
   JsonValueSchema,
   PluginLockHashSchema,
   SimulationRulesLockSchema,
@@ -275,9 +276,10 @@ export function loadWorldDefinition(
     },
     initialPerceptions: initialPerceptions.sort(
       (left, right) =>
-        left.agentId.localeCompare(right.agentId) ||
-        left.kind.localeCompare(right.kind) ||
-        (left.kind === "memory" ? left.memoryId : left.entityId).localeCompare(
+        compareStableIds(left.agentId, right.agentId) ||
+        compareStableIds(left.kind, right.kind) ||
+        compareStableIds(
+          left.kind === "memory" ? left.memoryId : left.entityId,
           right.kind === "memory" ? right.memoryId : right.entityId,
         ),
     ),
