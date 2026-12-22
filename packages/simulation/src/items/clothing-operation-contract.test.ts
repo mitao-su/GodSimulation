@@ -46,6 +46,13 @@ describe("clothing operation contract", () => {
     ]);
     expect(JSON.stringify(manual)).toContain("appearanceAfter");
     expect(JSON.stringify(manual)).not.toContain("capacity");
+    // 约束 73/TODO:259：说明书自由文本不能带当前容量等运行时值；Schema strict 与 lint:policy 都不扫自由文本。
+    const freeText = [
+      manual.displayName,
+      manual.summary,
+      ...manual.worldPreconditions.map((entry) => entry.description),
+    ].join(" ");
+    expect(freeText).not.toContain(String(readCarryCapacityLimit(testSimulationRulesLock)));
     expect(() =>
       WearOperationArgumentsSchema.parse({ itemId: EntityIdSchema.parse("shirt-1") }),
     ).toThrow();
