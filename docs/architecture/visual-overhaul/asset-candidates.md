@@ -11,14 +11,14 @@
 
 ## 现状校准（2026-12-22，只标差异与现行出处，不改写下文历史结论）
 
-> 本文是 2026-10-23 的授权/选型调研快照，§0–§8 的结论与价格均属当日市场记录。本节只记录与现行代码、在途美术重做的差异；`#23` 指尚未合入的 PR #23（现代像素美术重做）。
+> 本文是 2026-10-23 的授权/选型调研快照，§0–§8 的结论与价格均属当日市场记录。本节只记录与现行代码的差异；`#62` 指已合入 `work` 的 PR #62（现代像素美术重做，替代 PR #23）。
 
 | 本文结论 | 现状 | 现行出处 |
 | --- | --- | --- |
-| §0 TL;DR「不存在整套可公开分发素材」、付费最匹配 LimeZu、免费可公开 CC0/CC-BY 组合、§5 Top 2 推荐 | 作为当日市场与授权快照保留；本项目实际路线未采用上述候选：PR #23 用项目指定生图 API 生成 `modern-pixel` 图集并入库，授权口径另见其在途修订的 `THIRD_PARTY_NOTICES.md` | PR #23 描述与在途 `docs/architecture/visual-overhaul/modern-pixel-apartment.md`；现行 `THIRD_PARTY_NOTICES.md` 仍只登记 Pixel 16 Interiors 与 Memao |
-| §1.1「`tileSize` 在协议/Schema 中硬编码为 16」 | 仍成立：模拟/协议逻辑格保持 16，PR #23 的 `pixelsPerTile: 96` 只是美术坐标，不改变逻辑格 | `packages/simulation/src/map/map-definition.ts:82`、`packages/protocol/src/view-models/world-view.ts:47`、PR #23 分支 `plugins/starter-agents/assets/animation-manifest.json` |
-| §1.1「素材清单不支持图集 JSON 导入、逐帧对象动画、多格精灵、自动图块位掩码」 | 现行 `asset-catalog.ts` 仍是 `sheets[] + resources[]` 结构；PR #23 以 `pixelsPerTile`、墙体 16 种邻接组合帧、门横竖开关帧表达状态，未引入 atlas JSON 导入或位掩码字段 | `apps/web/src/features/world-map/asset-catalog.ts`；PR #23 分支 `plugins/home-objects/assets/asset-manifest.json` |
-| §6 工程改造清单与 §6.4 的 PR 拆分建议 | 是当时的拆分建议，不是现行编排；现行编排以《角色上下文、感知与记忆系统实施 TODO》与 Wave 编排为准，美术重做走 PR #23 | `AGENTS.md` §5.2 / §6、`docs/architecture/character-context-implementation-todo.md`、`docs/architecture/character-context-parallel-waves.md` |
+| §0 TL;DR「不存在整套可公开分发素材」、付费最匹配 LimeZu、免费可公开 CC0/CC-BY 组合、§5 Top 2 推荐 | 作为当日市场与授权快照保留；本项目实际路线未采用上述候选：PR #62 用项目指定生图 API 生成 `modern-pixel` 图集并入库，授权口径已随 `THIRD_PARTY_NOTICES.md` 更新；旧 Pixel 16 Interiors 与 Memao 图集保留供历史审计 | `docs/architecture/visual-overhaul/modern-pixel-apartment.md`；`docs/architecture/visual-overhaul/modern-pixel-prompts.jsonl`；`THIRD_PARTY_NOTICES.md` |
+| §1.1「`tileSize` 在协议/Schema 中硬编码为 16」 | 仍成立：模拟/协议逻辑格保持 16，`pixelsPerTile: 96` 只是美术坐标，不改变逻辑格 | `packages/simulation/src/map/map-definition.ts:82`、`packages/protocol/src/view-models/world-view.ts:47`、`plugins/home-objects/assets/asset-manifest.json` 的 `pixelsPerTile` |
+| §1.1「素材清单不支持图集 JSON 导入、逐帧对象动画、多格精灵、自动图块位掩码」 | `asset-catalog.ts` 仍是 `sheets[] + resources[]` 结构；PR #62 以 `pixelsPerTile`、`gridAnchor`、`connectionGroup` 与帧名表达状态，未引入 atlas JSON 导入或位掩码字段 | `apps/web/src/features/world-map/asset-catalog.ts`；`plugins/home-objects/assets/asset-manifest.json` |
+| §6 工程改造清单与 §6.4 的 PR 拆分建议 | 是当时的拆分建议，不是现行编排；现行编排以《角色上下文、感知与记忆系统实施 TODO》与 Wave 编排为准，美术重做已由 PR #62 落地 | `AGENTS.md` §5.2 / §6、`docs/architecture/character-context-implementation-todo.md`、`docs/architecture/character-context-parallel-waves.md` |
 | §7 待核实清单、§0 价格与促销价 | 仍为「待核实」，不可当已确认结论；价格按 2026-10-23 抓取，采购前必须重新核对 | 本文 §7 |
 
 ## 0. 结论先行（TL;DR）

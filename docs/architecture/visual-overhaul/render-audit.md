@@ -9,15 +9,15 @@
 
 ## 现状校准（2026-12-22，只标差异与现行出处，不改写下文历史结论）
 
-> 本文是 2026-10-23 的只读审计快照，§0–§9 的结论绑定当时的 `pixel-16-interiors` 16×16 图集、48×48 Memao 角色帧与逐格墙体摆放。本节只记录与现行代码、在途美术重做的差异；`#23` 指尚未合入的 PR #23（现代像素美术重做，替代分支 `chore/forever-explorer-pr23-fix`）。
+> 本文是 2026-10-23 的只读审计快照，§0–§9 的结论绑定当时的 `pixel-16-interiors` 16×16 图集、48×48 Memao 角色帧与逐格墙体摆放。本节只记录与现行代码的差异；`#62` 指已合入 `work` 的 PR #62（现代像素美术重做，替代 PR #23）。
 
 | 本文结论 | 现状 | 现行出处 |
 | --- | --- | --- |
-| §0.1 四类破绽（帧映射错误、墙带空洞、家具错位、地板/家具数量稀少） | 现行 `work` 仍是旧图集与旧世界编排，结论成立；PR #23 换成 `modern-pixel` 图集（四种地面各 4 个 96×96 变体、墙体 16 种邻接组合、门横竖开关帧）、四间房家具布局与场景 ID `starter-world-modern-pixel`，合入后前三类与「只有 2 件家具」作废 | `plugins/home-objects/assets/asset-manifest.json`、`plugins/starter-agents/assets/animation-manifest.json`、`content/worlds/starter-home/world.json`；在途说明见 PR #23 的 `docs/architecture/visual-overhaul/modern-pixel-apartment.md`（现行 `work` 尚无此文件） |
-| §0.2「不要先换素材库」、§0.3 验收锚点 | 决策口径已被在途重做取代：新图集由项目指定生图 API 生成并入库，不是采购/换库；§0.3 的像素占比等锚点是当时建议，不是现行验收项，现行验收以 Mock 确定性重放与 `pnpm test:e2e` 为准 | PR #23 描述；`AGENTS.md` §7 |
-| §2.2 / §4.2 缺 y-sort 遮挡、缺相机缩放 | 在途 #23 用 `#worldLayer.sortableChildren` + 脚底行 `zIndex`、`#cellSize`/`#zoom`/`#center` 与拖动/方向键平移实现；`pixelsPerTile: 96` 只管美术坐标，模拟仍 `tileSize: 16` | PR #23 分支 `apps/web/src/features/world-map/pixi-world-renderer.ts`、`render-projection.ts`；现行 `render-projection.ts` 仍为 `renderLayer → y → x` 排序 |
-| §4.6 / §6.2 建议把 `#place` 的 `tileSize=16` 改成可配置 `renderTileSize` | 现行 `#place` 仍硬编码 16；#23 走图集 `pixelsPerTile` + 世界层缩放 `cell / pixelsPerTile`，没有给协议加 `renderTileSize` 字段 | 现行 `apps/web/src/features/world-map/pixi-world-renderer.ts:257-263`；`packages/protocol/src/view-models/world-view.ts:47`（`z.literal(16)`） |
-| §2.5 UI 外壳「仅评估」 | 已有两处后续改动：传输错误期间旧视图标注与视觉弱化（PR #49）、命令/传输错误单栈展示避免重叠（PR #52） | `apps/web/src/app/app.tsx` / `app.css` 的 `data-stale`、`.stale-badge`、`.world-stage__errors` |
+| §0.1 四类破绽（帧映射错误、墙带空洞、家具错位、地板/家具数量稀少） | 已作废：PR #62 换成 `modern-pixel` 图集（四种地面各 4 个 96×96 变体、墙体 16 种邻接组合、门横竖开关帧）、四间房家具布局与场景 ID `starter-world-modern-pixel` | `plugins/home-objects/assets/asset-manifest.json`、`plugins/starter-agents/assets/animation-manifest.json`、`content/worlds/starter-home/world.json`；现版说明见 `docs/architecture/visual-overhaul/modern-pixel-apartment.md` |
+| §0.2「不要先换素材库」、§0.3 验收锚点 | 决策口径已被 PR #62 取代：新图集由项目指定生图 API 生成并入库，不是采购/换库；§0.3 的像素占比等锚点是当时建议，不是现行验收项，现行验收以 Mock 确定性重放与 `pnpm test:e2e` 为准 | `docs/architecture/visual-overhaul/modern-pixel-apartment.md`；`AGENTS.md` §7 |
+| §2.2 / §4.2 缺 y-sort 遮挡、缺相机缩放 | 已落地：`#worldLayer.sortableChildren` + `zIndex`、按 `depthGroup → baseY → depthPriority → renderLayer → x → entityId` 排序，`#cellSize`/`#zoom`/`#center` 与拖动/方向键平移；`pixelsPerTile: 96` 只管美术坐标，模拟仍 `tileSize: 16` | `apps/web/src/features/world-map/pixi-world-renderer.ts`、`render-projection.ts` |
+| §4.6 / §6.2 建议把 `#place` 的 `tileSize=16` 改成可配置 `renderTileSize` | 走了另一条路：`#place` 改由 catalog 的 `pixelsPerTile` 传入 `tileSize`，配合世界层缩放 `cell / pixelsPerTile`，协议未加 `renderTileSize` 字段 | `apps/web/src/features/world-map/pixi-world-renderer.ts` 的 `#place` / `#resizeAndLayout`；`packages/protocol/src/view-models/world-view.ts:47`（`z.literal(16)`） |
+| §2.5 UI 外壳「仅评估」 | 后续改动：传输错误期间旧视图标注与视觉弱化（PR #49）、命令/传输错误单栈展示（PR #52）、右下浮层显式让位契约（PR #66 / #72）、模式徽标按模式切图标（PR #77） | `apps/web/src/app/app.tsx` / `app.css` 的 `data-stale`、`.stale-badge`、`.world-stage__errors`、`--stage-control-band`、`modeIcons` |
 
 ## 0. TL;DR（给决策用的结论）
 
