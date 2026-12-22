@@ -116,6 +116,12 @@ class FakeWorker implements WorkerTransport {
   }
 }
 
+class FailingStopWorker extends FakeWorker {
+  override async stop(): Promise<void> {
+    throw new Error("worker shutdown failed");
+  }
+}
+
 function deferredProvider() {
   const resolvers = new Map<
     string,
@@ -284,6 +290,33 @@ describe("SessionCoordinator", () => {
     expect(worker.sent).not.toContainEqual(
       expect.objectContaining({ type: "decision_failure" }),
     );
+  });
+
+  it("still closes persistence when the worker stop fails", async () => {
+    let storeClosed = false;
+    const store: TimelineStore = {
+      async commitCheckpoint() {},
+      async savePluginLock() {},
+      async saveModelCall() {},
+      async recordFailure() {},
+      async loadLatest() {
+        return { snapshot: null, events: [] };
+      },
+      async close() {
+        storeClosed = true;
+      },
+    };
+    const coordinator = new SessionCoordinator({
+      worker: new FailingStopWorker(),
+      decisionProvider: deferredProvider().provider,
+      persistence: new PersistenceWriter(store),
+      modelId: "fixed-test",
+    });
+    await coordinator.start();
+
+    await expect(coordinator.stop()).rejects.toThrow("worker shutdown failed");
+
+    expect(storeClosed).toBe(true);
   });
 
   it("logs unsaved persistence operations while still completing shutdown", async () => {
