@@ -4,8 +4,9 @@
 
 ## 唯一权威牌桌
 
-- 可玩页：`workspace/doudizhu.html`（gitignore，不入库）——种子 629 写死，`NAMES` 为 `drifter(地主)` / `ideator` / `nightowl`；牌型、提示、底牌面板、胜负战绩都已补齐。
+- 可玩页：本目录的 `doudizhu.html`（随仓库入库，拉到根目录直接双击即玩）——种子 629 写死，`NAMES` 为 `drifter(地主)` / `ideator(农民A)` / `nightowl(农民B·你)`；牌型、提示、底牌面板、胜负战绩、事件序列回放都已补齐。
 - 校验器：本目录的 `manager.mjs`（与本文件一起入库），与可玩页同口径；`workspace/card-game/manager.mjs` 为非权威视图，只做发牌/报牌参考。
+- 冒烟：`tests/yule-smoke.test.ts` 校验可玩页的确定性发牌与整局可结束，纳入 `pnpm test`。
 
 发牌口径（三套实现曾分叉，现已收敛成一份）：Numerical Recipes LCG（`Math.imul(state, 1664525) + 1013904223`）、Fisher-Yates 取 `state % (i+1)`、轮流 `i % 3` 发 51 张、3 张底牌归地主，手牌按 `rank` 再 `suit` 稳定排序。种子 629 下底牌为 `♣4 大王 ♣2`，地主 20 张、农民各 17 张。
 
