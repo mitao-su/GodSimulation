@@ -33,6 +33,7 @@ export * from "./interaction/domain-event-factory";
 export * from "./interaction/effect-arbiter";
 export * from "./interaction/effect-committer";
 export * from "./interaction/interaction-router";
+export * from "./items/appearance-after";
 export * from "./items/item-appearance-state";
 export * from "./needs/bladder-system";
 export * from "./perception/agent-knowledge";
