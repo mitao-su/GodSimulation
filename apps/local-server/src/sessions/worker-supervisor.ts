@@ -127,13 +127,22 @@ export class ProcessWorkerSupervisor implements WorkerTransport {
     if (!child) return;
     this.#stopping = true;
     const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
+    let shutdownError: unknown;
     if (child.connected) {
-      await this.send({ type: "shutdown" });
+      try {
+        await this.send({ type: "shutdown" });
+      } catch (error) {
+        // IPC 断开与 send 之间存在竞态：仍要回收子进程并等它退出，
+        // 否则上层 stop() 会直接跳过决策取消与持久化关闭。
+        shutdownError = error;
+        child.kill();
+      }
     } else {
       child.kill();
     }
     await exited;
     if (this.#child === child) this.#child = null;
+    if (shutdownError !== undefined) throw shutdownError;
   }
 
   #publish(message: WorkerToHostMessage): void {
