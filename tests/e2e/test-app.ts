@@ -64,6 +64,30 @@ function outputTail(child: ChildProcessWithoutNullStreams): () => string {
   return () => output;
 }
 
+/** 子进程自己打印的 status:ready 行；只认这份证据，避免连到抢占同一端口的其他 e2e 服务。 */
+export function readReadyUrl(output: string): string | null {
+  for (const line of output.split(/\r?\n/u)) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("{")) continue;
+    try {
+      const value: unknown = JSON.parse(trimmed);
+      if (
+        typeof value === "object" &&
+        value !== null &&
+        "status" in value &&
+        value.status === "ready" &&
+        "url" in value &&
+        typeof value.url === "string"
+      ) {
+        return value.url;
+      }
+    } catch {
+      // 普通日志行不是 JSON。
+    }
+  }
+  return null;
+}
+
 async function waitForReady(
   child: ChildProcessWithoutNullStreams,
   url: string,
@@ -74,11 +98,17 @@ async function waitForReady(
     if (child.exitCode !== null) {
       throw new Error(`Test app exited with code ${child.exitCode}:\n${readOutput()}`);
     }
-    try {
-      const response = await fetch(`${url}/api/health`);
-      if (response.ok) return;
-    } catch {
-      // The local listener is still starting.
+    const readyUrl = readReadyUrl(readOutput());
+    if (readyUrl !== null) {
+      if (readyUrl !== url) {
+        throw new Error(`Test app reported ${readyUrl} but ${url} was expected:\n${readOutput()}`);
+      }
+      try {
+        const response = await fetch(`${url}/api/health`);
+        if (response.ok) return;
+      } catch {
+        // The local listener is still starting.
+      }
     }
     await new Promise((resolveDelay) => setTimeout(resolveDelay, 50));
   }
