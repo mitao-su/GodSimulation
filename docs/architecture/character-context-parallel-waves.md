@@ -272,6 +272,7 @@ flowchart TB
 - 由 W2-IF/W2-A 的同一保存格式 owner 把已声明字段一次接入线上快照、升级版本并完成迁移；其他轨不得代改版本。
 - 只做桶导出、物品外观与视觉的恢复场景及全量验证，不新增业务行为。完成后与 W2-D 一起解锁 W3-IF。
 - **规则锁接线登记**：TODO 阶段 4 要求视觉半径数值进世界锁定规则集；PR #38 收敛 3 个架构阻断项时移除了必填 `perception` / `visionRadius` 字段，现行 `content/rules/default.json` 不含该字段，W2-B 只做以显式半径为参数的纯视觉算法。W2-X 由同一保存格式 owner 在接入线上快照时一并新增该规则字段并完成 V3 快照规则锁迁移：`validateSnapshotRulesLock` 是 hash 相等 + 规则对象 `JSON.stringify` 全等的双重比对（第二关比的是 `SimulationRulesSchema.parse` 后的规则对象，zod 按 shape 顺序输出、键序稳定，不是键序债）；新增 `visionRadius` 后旧快照规则对象不含该字段、与新 configured 规则对象不等，迁移须同时处理 hash 与规则对象两处，回归测「旧锁无 visionRadius、新锁有」这个事实差异、不得只测 hash 也无需乱序键用例，W2-B 不得提前偷带规则字段或改动线上快照版本；消费校验照 `wait` 的 `maxDurationTicks` 与 W2-D 的 `soundRules` 纯算法输入形态，证明接线层从规则锁读取、算法层不碰世界状态。
+- **规则锁迁移序列化口径**：`simulationRulesHash` 走 `canonicalSimulationRulesJson` 递归按 key 排序（`protocol/src/rules/simulation-rules.ts`），`validateSnapshotRulesLock` 第二关走普通 `JSON.stringify`（`simulation/src/engine/snapshot-restore-validation.ts`）；这是两份序列化路径，今天都吃 `SimulationRulesSchema.parse` 后的规则对象、zod 按 shape 顺序输出键序固定才等价，规则字段一多就可能分叉。W2-X 加 `visionRadius` 做迁移时建议第二关复用 `canonicalSimulationRulesJson`，避免多留一条序列化路径；回归仍测「旧锁无 visionRadius、新锁有」这个事实差异。
 
 ---
 
