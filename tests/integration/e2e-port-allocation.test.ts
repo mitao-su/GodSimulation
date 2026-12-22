@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:net";
 
 import { describe, expect, it } from "vitest";
@@ -85,5 +86,14 @@ describe("e2e port collision retry", () => {
       ),
     ).rejects.toThrow(/EADDRINUSE/);
     expect(attempts).toBe(2);
+  });
+
+  it("keeps the production startup path on the same retry wrapper", async () => {
+    const source = await readFile(
+      new URL("../e2e/production-startup.spec.ts", import.meta.url),
+      "utf8",
+    );
+    expect(source).toContain("retryOnPortCollision(");
+    expect(source).not.toContain("allocateFreePort(");
   });
 });
