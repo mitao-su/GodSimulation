@@ -4,6 +4,7 @@ import {
   type AgentBodyFactsSnapshot,
   type AgentId,
   type AppearanceAfter,
+  type BodyFacts,
   type OperationCallId,
 } from "@god-sim/protocol";
 
@@ -14,6 +15,26 @@ import {
 export interface AppearanceAfterRuntimeState {
   readonly agents: readonly AgentBodyFactsSnapshot[];
   readonly pending: ReadonlyMap<OperationCallId, AppearanceAfter>;
+}
+
+function sameOptionalStrings(
+  left: readonly string[] | undefined,
+  right: readonly string[] | undefined,
+): boolean {
+  if (left === undefined || right === undefined) return left === right;
+  return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
+/** 按 BodyFactsSchema 的字段逐项比较，不受对象键插入顺序影响。 */
+function sameBodyFacts(left: BodyFacts, right: BodyFacts): boolean {
+  return (
+    left.schemaVersion === right.schemaVersion &&
+    left.hairColor === right.hairColor &&
+    left.baseHairstyle === right.baseHairstyle &&
+    left.build === right.build &&
+    sameOptionalStrings(left.bodyCharacteristics, right.bodyCharacteristics) &&
+    sameOptionalStrings(left.permanentMarks, right.permanentMarks)
+  );
 }
 
 export interface CommitAppearanceAfterOptions {
@@ -73,7 +94,7 @@ export function commitAppearanceAfter(
   }
   const agent = state.agents.find((candidate) => candidate.agentId === options.agentId);
   if (!agent) throw new Error(`Unknown agent ${options.agentId}`);
-  if (JSON.stringify(agent.bodyFacts) !== JSON.stringify(after.bodyFacts)) {
+  if (!sameBodyFacts(agent.bodyFacts, after.bodyFacts)) {
     throw new Error(`AppearanceAfter cannot rewrite bodyFacts for ${options.agentId}`);
   }
   const pending = new Map(state.pending);
