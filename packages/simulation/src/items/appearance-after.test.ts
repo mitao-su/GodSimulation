@@ -84,6 +84,33 @@ describe("appearanceAfter staging", () => {
     expect(pendingAppearanceAfter(committed, call)).toBeUndefined();
   });
 
+  it("accepts semantically equal bodyFacts with a different key insertion order", () => {
+    const full = {
+      schemaVersion: 1 as const,
+      hairColor: "black",
+      baseHairstyle: "short",
+      build: "slim",
+      bodyCharacteristics: ["tall"],
+      permanentMarks: ["scar"],
+    };
+    const shuffled = {
+      hairColor: "black",
+      permanentMarks: ["scar"],
+      schemaVersion: 1 as const,
+      build: "slim",
+      bodyCharacteristics: ["tall"],
+      baseHairstyle: "short",
+    };
+    const state: AppearanceAfterRuntimeState = {
+      agents: [{ ...agent(), bodyFacts: full }],
+      pending: new Map(),
+    };
+    const staged = stageAppearanceAfter(state, call, { ...after(), bodyFacts: shuffled });
+    const committed = commitAppearanceAfter(staged, call, { agentId: alice, validate: () => true });
+    expect(committed.agents[0]!.appearance).toEqual(after().appearance);
+    expect(committed.agents[0]!.bodyFacts).toEqual(full);
+  });
+
   it("rejects a failed completion, an unknown call and a bodyFacts rewrite", () => {
     const staged = stageAppearanceAfter(runtime(), call, after());
     expect(() =>
