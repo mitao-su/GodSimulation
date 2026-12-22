@@ -145,6 +145,16 @@ describe("workspace boundaries", () => {
     }
   });
 
+  it("forbids cross-track perception internals but allows same-directory and protocol imports", () => {
+    const vision = "packages/simulation/src/perception/vision/direction-projection.ts";
+    const audition = "packages/simulation/src/perception/audition/sound-propagation.ts";
+
+    expect(isForbidden(vision, "../audition/relative-direction")).toBe(true);
+    expect(isForbidden(audition, "../vision/vision-projection")).toBe(true);
+    expect(isForbidden(audition, "./relative-direction")).toBe(false);
+    expect(isForbidden(vision, "packages/protocol/src/index.ts")).toBe(false);
+  });
+
   it("allows official plugin composition only from test files", () => {
     const productionSource = "apps/simulation-worker/src/runtime/world-session.ts";
     const testSource = "apps/simulation-worker/src/runtime/world-session.test.ts";

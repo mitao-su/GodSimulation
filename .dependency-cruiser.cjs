@@ -141,6 +141,20 @@ module.exports = {
       from: { path: "^packages/simulation/src/(execution|decision)(?:/|$)" },
       to: { path: "^packages/simulation/src/engine/simulation-registry" },
     },
+    {
+      // W2-B/W2-D 的 perception 子目录只消费协议包根与同目录纯函数，
+      // 不许形成跨轨深路径依赖（#76 曾让 vision 引到 audition 内部模块）。
+      name: "simulation-perception-no-vision-audition-internals",
+      severity: "error",
+      from: { path: "^packages/simulation/src/perception/vision/" },
+      to: { path: "^\\.\\./audition/" },
+    },
+    {
+      name: "simulation-perception-no-audition-vision-internals",
+      severity: "error",
+      from: { path: "^packages/simulation/src/perception/audition/" },
+      to: { path: "^\\.\\./vision/" },
+    },
   ],
   options: {
     doNotFollow: { path: "node_modules" },
