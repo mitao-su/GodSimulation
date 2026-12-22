@@ -218,6 +218,30 @@ describe("board tool add", () => {
       "alice：msg-1",
     );
   });
+
+  it("escapes LIKE wildcards and validates archive search boundaries", async () => {
+    const directory = makeTemporaryDirectory();
+    const boardPath = join(directory, BOARD_FILENAME);
+    // maxEntries: 1 让前两条进入归档，第三条留在队列里。
+    for (const message of [
+      "alice：100%_done\\path",
+      "alice：100X_done",
+      "alice：plain entry",
+    ]) {
+      await appendMessage(message, { boardPath, cwd: directory, maxEntries: 1 });
+    }
+
+    expect(await searchBoardArchive("%", { boardPath })).toMatchObject({
+      total: 1,
+      matches: [{ entry: "alice：100%_done\\path", reason: "add-cap" }],
+    });
+    expect((await searchBoardArchive("_", { boardPath })).total).toBe(2);
+    expect((await searchBoardArchive("\\", { boardPath })).total).toBe(1);
+    expect((await searchBoardArchive("100%_done", { boardPath })).total).toBe(1);
+    expect((await searchBoardArchive("100% _done", { boardPath })).total).toBe(1);
+    await expect(searchBoardArchive("", { boardPath })).rejects.toThrow(/需要关键词/);
+    await expect(searchBoardArchive("x", { boardPath, limit: 0 })).rejects.toThrow(/正整数/);
+  });
 });
 
 describe("board tool in agent worktrees", () => {
