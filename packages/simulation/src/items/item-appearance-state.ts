@@ -50,7 +50,7 @@ export function carriedCapacityUnits(
     .reduce((total, item) => total + capacityUnitsFor(state, item), 0);
 }
 
-/** 权威外观引用的穿着集合必须与物品归属一致，且实例 ID 不重复。 */
+/** 实例 ID/角色快照不重复、归属角色已登记，且权威外观引用的穿着集合与物品归属一致。 */
 export function assertItemAppearanceInvariants(
   state: ItemAppearanceRuntimeState,
   capacityLimit: number,
@@ -61,6 +61,15 @@ export function assertItemAppearanceInvariants(
   const identifiers = state.items.map((item) => item.id);
   if (new Set(identifiers).size !== identifiers.length) {
     throw new Error("Duplicate item instance id");
+  }
+  const agentIds = state.agents.map((agent) => agent.agentId);
+  if (new Set(agentIds).size !== agentIds.length) {
+    throw new Error("Duplicate agent appearance snapshot");
+  }
+  for (const item of state.items) {
+    if (!agentIds.includes(item.ownership.agentId)) {
+      throw new Error(`Item ${item.id} belongs to an unknown agent ${item.ownership.agentId}`);
+    }
   }
   for (const agent of state.agents) {
     AgentBodyFactsSnapshotSchema.parse(agent);

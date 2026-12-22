@@ -77,23 +77,7 @@ export interface ItemDefinition<State = unknown> {
 }
 
 export function assertItemDefinition<State>(definition: ItemDefinition<State>): void {
-  ItemDefinitionIdSchema.parse(definition.id);
-  ItemDefinitionVersionSchema.parse(definition.version);
-  if (definition.displayName.length === 0) {
-    throw new Error(`Item ${definition.id} requires a display name`);
-  }
-  ItemKindSchema.parse(definition.kind);
-  z.array(z.string().min(1).max(128)).parse(definition.tags);
-  CapabilityListSchema.parse(definition.capabilities);
-  ItemCapacityUnitsSchema.parse(definition.capacityUnits);
-  ItemCollisionSchema.parse(definition.collision);
-  if (definition.kind === "clothing") {
-    if (definition.clothing === undefined) {
-      throw new Error(`Clothing item ${definition.id} requires a style anchor`);
-    }
-    ClothingStyleAnchorSchema.parse(definition.clothing);
-  } else if (definition.clothing !== undefined) {
-    throw new Error(`Generic item ${definition.id} cannot declare a clothing style anchor`);
-  }
-  ItemInstanceSchema.shape.state.parse(definition.stateSchema.parse(definition.initialState()));
+  const { stateSchema, initialState, ...declaration } = definition;
+  ItemDefinitionDeclarationSchema.parse(declaration);
+  ItemInstanceSchema.shape.state.parse(stateSchema.parse(initialState()));
 }
