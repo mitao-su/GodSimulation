@@ -9,6 +9,7 @@ import {
   openSync,
   readFileSync,
   realpathSync,
+  renameSync,
   statSync,
   unlinkSync,
   writeFileSync,
@@ -27,6 +28,12 @@ const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 const LOCK_RETRY_MS = 20;
 const LOCK_TIMEOUT_MS = 5_000;
 const STALE_LOCK_MS = 30_000;
+export const BOARD_RETAIN_LIMIT = 5000;
+export const BOARD_SUMMARY_START = "<!-- board-summary:start -->";
+export const BOARD_SUMMARY_END = "<!-- board-summary:end -->";
+const MAX_SUMMARY_CHARS = 20_000;
+const SUMMARY_SECTION_HEADING = "## 历史摘要（更早留言已压缩）";
+const MESSAGE_SECTION_HEADING = "## 留言";
 
 export const BOARD_HEADER = [
   "# 留言板",
@@ -41,6 +48,9 @@ export const BOARD_HEADER = [
 const USAGE = [
   '用法：pnpm board add "name：content"',
   ' 或：node scripts/board.mjs add "name：content"',
+  "维护：node scripts/board.mjs stats",
+  "      node scripts/board.mjs overflow --out <临时文件>",
+  "      node scripts/board.mjs compact --expected-total <条数> --summary-file <摘要文件> [--keep 5000]",
 ].join("\n");
 
 export class BoardUsageError extends Error {}
@@ -249,14 +259,266 @@ export async function appendMessage(rawInput, options = {}) {
   return { ...entry, path: boardPath, line: entryLine };
 }
 
+function stripBoardHeader(content) {
+  if (content.startsWith(BOARD_HEADER)) return content.slice(BOARD_HEADER.length);
+  const lines = content.split(/\r?\n/u);
+  if (lines[0]?.trim() !== "# 留言板") return content;
+  let index = 0;
+  while (
+    index < lines.length &&
+    (lines[index].startsWith("#") || lines[index].startsWith(">"))
+  ) {
+    index += 1;
+  }
+  while (index < lines.length && lines[index].trim().length === 0) {
+    index += 1;
+  }
+  return lines.slice(index).join("\n");
+}
+
+export function parseBoardContent(content) {
+  const lines = stripBoardHeader(content).split(/\r?\n/u);
+  let summary = null;
+  let inSummary = false;
+  const summaryLines = [];
+  const entries = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed === BOARD_SUMMARY_START) {
+      inSummary = true;
+      summaryLines.length = 0;
+      continue;
+    }
+    if (trimmed === BOARD_SUMMARY_END) {
+      inSummary = false;
+      summary = summaryLines.join("\n").trim();
+      continue;
+    }
+    if (inSummary) {
+      summaryLines.push(line);
+      continue;
+    }
+    if (trimmed.length === 0) continue;
+    if (trimmed === MESSAGE_SECTION_HEADING || trimmed.startsWith("## 历史摘要")) continue;
+    entries.push(line.replace(/\s+$/u, ""));
+  }
+  return { summary, entries };
+}
+
+export function renderBoardContent({ summary = null, entries }) {
+  const sections = [BOARD_HEADER];
+  if (typeof summary === "string" && summary.length > 0) {
+    sections.push(
+      `${SUMMARY_SECTION_HEADING}\n\n`,
+      `${BOARD_SUMMARY_START}\n${summary}\n${BOARD_SUMMARY_END}\n\n`,
+      `${MESSAGE_SECTION_HEADING}\n\n`,
+    );
+  }
+  if (entries.length > 0) {
+    sections.push(`${entries.join("\n")}\n`);
+  }
+  return sections.join("");
+}
+
+function normalizeSummary(summary) {
+  if (typeof summary !== "string" || summary.trim().length === 0) {
+    throw new BoardEntryError("摘要不能为空");
+  }
+  const normalized = summary.replace(/\r\n?/gu, "\n").trim();
+  if (normalized.includes(BOARD_SUMMARY_START) || normalized.includes(BOARD_SUMMARY_END)) {
+    throw new BoardEntryError("摘要不能包含摘要标记");
+  }
+  if (normalized.length > MAX_SUMMARY_CHARS) {
+    throw new BoardEntryError(`摘要过长：${normalized.length} 字符，最多 ${MAX_SUMMARY_CHARS}`);
+  }
+  return normalized;
+}
+
+function parsePositiveInteger(rawValue, label) {
+  if (!/^[1-9][0-9]*$/u.test(rawValue ?? "")) {
+    throw new BoardUsageError(`${label} 必须是正整数：${JSON.stringify(rawValue)}`);
+  }
+  return Number.parseInt(rawValue, 10);
+}
+
+function parseNonNegativeInteger(rawValue, label) {
+  if (!/^(0|[1-9][0-9]*)$/u.test(rawValue ?? "")) {
+    throw new BoardUsageError(`${label} 必须是非负整数：${JSON.stringify(rawValue)}`);
+  }
+  return Number.parseInt(rawValue, 10);
+}
+
+function readBoardContent(boardPath) {
+  if (!existsSync(boardPath)) return { summary: null, entries: [] };
+  return parseBoardContent(readFileSync(boardPath, "utf8"));
+}
+
+export function getBoardStats(options = {}) {
+  const { projectRoot = defaultProjectRoot, env = process.env } = options;
+  const boardPath = options.boardPath ?? resolveBoardPath({ projectRoot, env });
+  const { summary, entries } = readBoardContent(boardPath);
+  const limit = options.limit ?? BOARD_RETAIN_LIMIT;
+  return {
+    total: entries.length,
+    limit,
+    overflow: Math.max(0, entries.length - limit),
+    summaryLength: summary === null ? 0 : summary.length,
+  };
+}
+
+export async function exportBoardOverflow(options = {}) {
+  if (typeof options.out !== "string" || options.out.trim().length === 0) {
+    throw new BoardUsageError("overflow 需要 --out <临时文件>");
+  }
+  const { projectRoot = defaultProjectRoot, env = process.env } = options;
+  const boardPath = options.boardPath ?? resolveBoardPath({ projectRoot, env });
+  const limit = options.keep ?? BOARD_RETAIN_LIMIT;
+  const outPath = resolve(options.out);
+  const release = await acquireLock(boardPath);
+  let total;
+  let overflowEntries;
+  let summary;
+  try {
+    const parsed = readBoardContent(boardPath);
+    summary = parsed.summary;
+    total = parsed.entries.length;
+    overflowEntries = parsed.entries.slice(0, Math.max(0, total - limit));
+  } finally {
+    release();
+  }
+  const sections = [];
+  if (typeof summary === "string" && summary.length > 0) {
+    sections.push(`# 既有历史摘要\n\n${summary}\n\n`);
+  }
+  sections.push(
+    `# 更早留言（共 ${overflowEntries.length} 条，将被压缩为摘要）\n\n${overflowEntries.join("\n")}\n`,
+  );
+  mkdirSync(dirname(outPath), { recursive: true });
+  writeFileSync(outPath, sections.join(""), { encoding: "utf8", mode: 0o600 });
+  return {
+    total,
+    limit,
+    overflow: overflowEntries.length,
+    out: outPath,
+    summaryPresent: typeof summary === "string" && summary.length > 0,
+  };
+}
+
+export async function compactBoard(options = {}) {
+  const { projectRoot = defaultProjectRoot, env = process.env } = options;
+  const boardPath = options.boardPath ?? resolveBoardPath({ projectRoot, env });
+  const keep = options.keep ?? BOARD_RETAIN_LIMIT;
+  const { expectedTotal } = options;
+  if (!Number.isInteger(keep) || keep < 1) {
+    throw new BoardUsageError("keep 必须是正整数");
+  }
+  if (!Number.isInteger(expectedTotal) || expectedTotal < 0) {
+    throw new BoardUsageError("expectedTotal 必须是非负整数");
+  }
+  const release = await acquireLock(boardPath);
+  try {
+    const { entries } = readBoardContent(boardPath);
+    if (entries.length !== expectedTotal) {
+      throw new BoardEntryError(
+        `留言数量已变化：预期 ${expectedTotal} 条，当前 ${entries.length} 条，请重新读取后再压缩`,
+      );
+    }
+    if (entries.length <= keep) {
+      return {
+        compacted: false,
+        total: entries.length,
+        kept: entries.length,
+        dropped: 0,
+        path: boardPath,
+      };
+    }
+    const summary = normalizeSummary(options.summary);
+    const dropped = entries.length - keep;
+    const keptEntries = entries.slice(-keep);
+    const rendered = renderBoardContent({ summary, entries: keptEntries });
+    const temporaryPath = `${boardPath}.tmp-${process.pid}-${Date.now()}`;
+    writeFileSync(temporaryPath, rendered, { encoding: "utf8", mode: BOARD_WRITABLE_MODE });
+    chmodSync(boardPath, BOARD_WRITABLE_MODE);
+    try {
+      renameSync(temporaryPath, boardPath);
+    } catch (error) {
+      try {
+        unlinkSync(temporaryPath);
+      } catch {
+        // 临时文件可能已被清理，忽略
+      }
+      chmodSync(boardPath, BOARD_READ_ONLY_MODE);
+      throw error;
+    }
+    chmodSync(boardPath, BOARD_READ_ONLY_MODE);
+    return {
+      compacted: true,
+      total: entries.length,
+      kept: keptEntries.length,
+      dropped,
+      path: boardPath,
+    };
+  } finally {
+    release();
+  }
+}
+
+function parseFlags(args) {
+  const allowed = new Set(["out", "keep", "expected-total", "summary-file"]);
+  const flags = new Map();
+  for (let index = 0; index < args.length; index += 2) {
+    const flag = args[index];
+    if (!flag.startsWith("--") || !allowed.has(flag.slice(2))) {
+      throw new BoardUsageError(`未知参数：${flag}\n${USAGE}`);
+    }
+    const value = args[index + 1];
+    if (value === undefined || value.startsWith("--")) {
+      throw new BoardUsageError(`参数缺少值：${flag}\n${USAGE}`);
+    }
+    flags.set(flag.slice(2), value);
+  }
+  return flags;
+}
+
+async function runMaintenanceCommand(command, args) {
+  const flags = parseFlags(args);
+  if (command === "overflow") {
+    const result = await exportBoardOverflow({
+      out: flags.get("out"),
+      keep: flags.has("keep") ? parsePositiveInteger(flags.get("keep"), "keep") : undefined,
+    });
+    process.stdout.write(`${JSON.stringify(result)}\n`);
+    return;
+  }
+  if (flags.has("out")) throw new BoardUsageError(`compact 不支持 --out\n${USAGE}`);
+  const expectedTotal = parseNonNegativeInteger(flags.get("expected-total"), "expected-total");
+  const summaryFile = flags.get("summary-file");
+  if (summaryFile === undefined) throw new BoardUsageError(`缺少 --summary-file\n${USAGE}`);
+  const summary = readFileSync(resolve(summaryFile), "utf8");
+  const keep = flags.has("keep") ? parsePositiveInteger(flags.get("keep"), "keep") : undefined;
+  const result = await compactBoard({ summary, keep, expectedTotal });
+  process.stdout.write(`${JSON.stringify(result)}\n`);
+}
+
 async function main() {
   try {
     const [command, ...rest] = process.argv.slice(2);
-    if (command !== "add" || rest.length === 0) {
-      throw new BoardUsageError(USAGE);
+    if (command === "add") {
+      if (rest.length === 0) throw new BoardUsageError(USAGE);
+      const entry = await appendMessage(rest.join(" "));
+      process.stdout.write(`已追加：${entry.name}：${entry.content}\n`);
+      return;
     }
-    const entry = await appendMessage(rest.join(" "));
-    process.stdout.write(`已追加：${entry.name}：${entry.content}\n`);
+    if (command === "stats") {
+      if (rest.length > 0) throw new BoardUsageError(USAGE);
+      process.stdout.write(`${JSON.stringify(getBoardStats())}\n`);
+      return;
+    }
+    if (command === "overflow" || command === "compact") {
+      await runMaintenanceCommand(command, rest);
+      return;
+    }
+    throw new BoardUsageError(USAGE);
   } catch (error) {
     if (error instanceof BoardUsageError || error instanceof BoardEntryError) {
       process.stderr.write(`${error.message}\n`);

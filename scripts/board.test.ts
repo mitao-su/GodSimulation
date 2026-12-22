@@ -18,9 +18,14 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   BOARD_FILENAME,
   BOARD_HEADER,
+  BOARD_SUMMARY_START,
   appendMessage,
+  compactBoard,
   ensureBoard,
+  exportBoardOverflow,
   formatEntry,
+  getBoardStats,
+  parseBoardContent,
   parseEntry,
 } from "./board.mjs";
 
@@ -185,5 +190,170 @@ describe("board tool in agent worktrees", () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("name：content");
     expect(existsSync(boardPath)).toBe(false);
+  });
+});
+
+describe("board tool maintenance", () => {
+  it("compacts older messages into a summary, keeps the latest N, and stays read-only", async () => {
+    const directory = makeTemporaryDirectory();
+    const boardPath = join(directory, BOARD_FILENAME);
+    for (let index = 1; index <= 7; index += 1) {
+      await appendMessage(`alice：msg-${index}`, { boardPath, cwd: directory });
+    }
+
+    expect(getBoardStats({ boardPath, limit: 5 })).toMatchObject({
+      total: 7,
+      limit: 5,
+      overflow: 2,
+    });
+
+    const overflowPath = join(directory, "overflow.txt");
+    const exported = await exportBoardOverflow({ boardPath, keep: 5, out: overflowPath });
+    expect(exported).toMatchObject({ total: 7, overflow: 2 });
+    const overflowText = readFileSync(overflowPath, "utf8");
+    expect(overflowText).toContain("alice：msg-1\nalice：msg-2");
+    expect(overflowText).not.toContain("msg-3");
+
+    const result = await compactBoard({
+      boardPath,
+      keep: 5,
+      expectedTotal: 7,
+      summary: "前两条留言摘要",
+    });
+    expect(result).toMatchObject({ compacted: true, total: 7, kept: 5, dropped: 2 });
+
+    const content = readFileSync(boardPath, "utf8");
+    expect(content).toContain(BOARD_SUMMARY_START);
+    expect(content).toContain("前两条留言摘要");
+    expect(parseBoardContent(content)).toEqual({
+      summary: "前两条留言摘要",
+      entries: [
+        "alice：msg-3",
+        "alice：msg-4",
+        "alice：msg-5",
+        "alice：msg-6",
+        "alice：msg-7",
+      ],
+    });
+    expect(statSync(boardPath).mode & 0o222).toBe(0);
+    expect(() => directAppend(boardPath)).toThrow();
+
+    await appendMessage("bob：after", { boardPath, cwd: directory });
+    expect(getBoardStats({ boardPath, limit: 5 }).total).toBe(6);
+    expect(parseBoardContent(readFileSync(boardPath, "utf8")).summary).toBe("前两条留言摘要");
+    expect(statSync(boardPath).mode & 0o222).toBe(0);
+  });
+
+  it("folds the previous summary into the next overflow export", async () => {
+    const directory = makeTemporaryDirectory();
+    const boardPath = join(directory, BOARD_FILENAME);
+    for (let index = 1; index <= 5; index += 1) {
+      await appendMessage(`alice：msg-${index}`, { boardPath, cwd: directory });
+    }
+    await compactBoard({ boardPath, keep: 3, expectedTotal: 5, summary: "旧摘要" });
+    await appendMessage("bob：msg-6", { boardPath, cwd: directory });
+    await appendMessage("bob：msg-7", { boardPath, cwd: directory });
+
+    const overflowPath = join(directory, "overflow-2.txt");
+    const exported = await exportBoardOverflow({ boardPath, keep: 3, out: overflowPath });
+    expect(exported).toMatchObject({ total: 5, overflow: 2, summaryPresent: true });
+    const overflowText = readFileSync(overflowPath, "utf8");
+    expect(overflowText).toContain("旧摘要");
+    expect(overflowText).toContain("alice：msg-3\nalice：msg-4");
+
+    await compactBoard({ boardPath, keep: 3, expectedTotal: 5, summary: "新摘要" });
+    expect(parseBoardContent(readFileSync(boardPath, "utf8"))).toEqual({
+      summary: "新摘要",
+      entries: ["alice：msg-5", "bob：msg-6", "bob：msg-7"],
+    });
+  });
+
+  it("refuses to compact when the message count changed since it was read", async () => {
+    const directory = makeTemporaryDirectory();
+    const boardPath = join(directory, BOARD_FILENAME);
+    await appendMessage("alice：first", { boardPath, cwd: directory });
+    await appendMessage("alice：second", { boardPath, cwd: directory });
+    const before = readFileSync(boardPath, "utf8");
+
+    await expect(
+      compactBoard({ boardPath, keep: 1, expectedTotal: 1, summary: "摘要" }),
+    ).rejects.toThrow(/留言数量已变化/);
+    expect(readFileSync(boardPath, "utf8")).toBe(before);
+    expect(statSync(boardPath).mode & 0o222).toBe(0);
+  });
+
+  it("rejects empty summaries or summary text containing reserved markers", async () => {
+    const directory = makeTemporaryDirectory();
+    const boardPath = join(directory, BOARD_FILENAME);
+    await appendMessage("alice：one", { boardPath, cwd: directory });
+    await appendMessage("alice：two", { boardPath, cwd: directory });
+
+    await expect(
+      compactBoard({ boardPath, keep: 1, expectedTotal: 2, summary: "   " }),
+    ).rejects.toThrow(/摘要不能为空/);
+    await expect(
+      compactBoard({
+        boardPath,
+        keep: 1,
+        expectedTotal: 2,
+        summary: `${BOARD_SUMMARY_START}\n伪造`,
+      }),
+    ).rejects.toThrow(/摘要标记/);
+    expect(statSync(boardPath).mode & 0o222).toBe(0);
+  });
+
+  it("supports stats, overflow and compact through the CLI", () => {
+    const directory = makeTemporaryDirectory();
+    const boardPath = join(directory, BOARD_FILENAME);
+    const env = { ...process.env, GOD_SIM_BOARD_FILE: boardPath };
+    for (const message of ["alice：a", "alice：b", "alice：c"]) {
+      const added = spawnSync(process.execPath, [boardScript, "add", message], {
+        encoding: "utf8",
+        env,
+      });
+      expect(added.status).toBe(0);
+    }
+
+    const stats = spawnSync(process.execPath, [boardScript, "stats"], {
+      encoding: "utf8",
+      env,
+    });
+    expect(stats.status).toBe(0);
+    expect(JSON.parse(stats.stdout)).toMatchObject({ total: 3, limit: 5000, overflow: 0 });
+
+    const overflowPath = join(directory, "overflow-cli.txt");
+    const overflow = spawnSync(
+      process.execPath,
+      [boardScript, "overflow", "--out", overflowPath, "--keep", "2"],
+      { encoding: "utf8", env },
+    );
+    expect(overflow.status).toBe(0);
+    expect(JSON.parse(overflow.stdout)).toMatchObject({ total: 3, overflow: 1 });
+
+    const summaryPath = join(directory, "summary.txt");
+    writeFileSync(summaryPath, "摘要：只保留 b 和 c", "utf8");
+    const compacted = spawnSync(
+      process.execPath,
+      [
+        boardScript,
+        "compact",
+        "--keep",
+        "2",
+        "--expected-total",
+        "3",
+        "--summary-file",
+        summaryPath,
+      ],
+      { encoding: "utf8", env },
+    );
+    expect(compacted.status).toBe(0);
+    expect(JSON.parse(compacted.stdout)).toMatchObject({ compacted: true, kept: 2, dropped: 1 });
+
+    const finalStats = spawnSync(process.execPath, [boardScript, "stats"], {
+      encoding: "utf8",
+      env,
+    });
+    expect(JSON.parse(finalStats.stdout)).toMatchObject({ total: 2, overflow: 0 });
+    expect(statSync(boardPath).mode & 0o222).toBe(0);
   });
 });
