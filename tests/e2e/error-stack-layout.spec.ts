@@ -12,9 +12,20 @@ const floatingLayers = [
   ".stale-badge",
 ] as const;
 
-function stageMarkup(includeControls: boolean, includeMapError: boolean): string {
+interface StageSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+const defaultStageSize: StageSize = { width: 800, height: 600 };
+
+function stageMarkup(
+  includeControls: boolean,
+  includeMapError: boolean,
+  stageSize: StageSize,
+): string {
   return `
-    <div class="world-stage" style="width: 800px; height: 600px">
+    <div class="world-stage" style="width: ${stageSize.width}px; height: ${stageSize.height}px">
       <div class="decision-banner">
         <div class="decision-banner__copy"><strong>世界运行中</strong><span>角色正在执行程序安排的动作</span></div>
       </div>
@@ -41,10 +52,11 @@ async function renderStage(
   includeControls: boolean,
   includeMapError: boolean,
   extraCss = "",
+  stageSize: StageSize = defaultStageSize,
 ): Promise<void> {
   const css = await readFile(fileURLToPath(appCss), "utf8");
   await page.setContent(
-    `<style>${css}</style><style>${extraCss}</style>${stageMarkup(includeControls, includeMapError)}`,
+    `<style>${css}</style><style>${extraCss}</style>${stageMarkup(includeControls, includeMapError, stageSize)}`,
   );
 }
 
@@ -87,4 +99,19 @@ test("缩放控件变高时错误栈按让位契约自动跟随", async ({ page 
   expect(
     await page.locator(".world-map__controls").evaluate((element) => element.getBoundingClientRect().height),
   ).toBe(80);
+});
+
+test("窄屏舞台下右下浮层两两不交叠", async ({ page }) => {
+  await renderStage(
+    page,
+    true,
+    false,
+    ".world-stage { --stage-control-height: 120px; }",
+    { width: 390, height: 420 },
+  );
+
+  expect(await overlappingPairs(page)).toEqual([]);
+  expect(
+    await page.locator(".world-map__controls").evaluate((element) => element.getBoundingClientRect().height),
+  ).toBe(120);
 });
