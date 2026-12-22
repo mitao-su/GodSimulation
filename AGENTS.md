@@ -123,7 +123,9 @@ export GH_TOKEN=$(echo -e "protocol=https\nhost=github.com\n" | git credential f
 git fetch origin && git pull
 git worktree add .worktree/<name> -b <branch> origin/work
 
-# 施工目录即 .worktree/<name>；进入后按需执行 pnpm install 安装依赖。
+# 施工目录即 .worktree/<name>；进入后执行 pnpm install --frozen-lockfile --ignore-scripts 安装依赖。
+# 本机若无 node-gyp 构建链，默认 pnpm install 会被 better-sqlite3 的 node-gyp rebuild 打断且不生成 .bin；
+# 该包自带各平台 prebuilds，--ignore-scripts 不影响运行与验证。
 ```
 
 **留言板（`BOARD.md`）**
