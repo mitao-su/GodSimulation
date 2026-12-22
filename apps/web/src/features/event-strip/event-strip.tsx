@@ -120,15 +120,17 @@ export function EventStrip({
                   {decision.error?.message ?? "决策失败"}
                 </span>
               </div>
-              <button
-                type="button"
-                aria-label={`重试 ${agentName} 的决策`}
-                onClick={() => onRetry(decision.requestId)}
-                disabled={commandPending}
-              >
-                <RotateCcw aria-hidden="true" size={16} />
-                重试
-              </button>
+              {decision.error?.retryable ? (
+                <button
+                  type="button"
+                  aria-label={`重试 ${agentName} 的决策`}
+                  onClick={() => onRetry(decision.requestId)}
+                  disabled={commandPending}
+                >
+                  <RotateCcw aria-hidden="true" size={16} />
+                  重试
+                </button>
+              ) : null}
             </div>
           );
         })}
