@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   BOARD_FILENAME,
   BOARD_HEADER,
+  BOARD_MAX_ENTRIES,
   BOARD_SUMMARY_START,
   appendMessage,
   compactBoard,
@@ -27,6 +28,7 @@ import {
   getBoardStats,
   parseBoardContent,
   parseEntry,
+  renderBoardContent,
 } from "./board.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -124,6 +126,52 @@ describe("board tool add", () => {
     ensureBoard(boardPath);
 
     expect(readFileSync(boardPath, "utf8")).toBe(BOARD_HEADER);
+    expect(statSync(boardPath).mode & 0o222).toBe(0);
+  });
+
+  it("drops the oldest entries like a queue once above the cap, keeping the summary and read-only mode", async () => {
+    const directory = makeTemporaryDirectory();
+    const boardPath = join(directory, BOARD_FILENAME);
+    for (const message of ["alice：msg-1", "alice：msg-2", "alice：msg-3"]) {
+      await appendMessage(message, { boardPath, cwd: directory, maxEntries: 3 });
+    }
+
+    const fourth = await appendMessage("alice：msg-4", { boardPath, cwd: directory, maxEntries: 3 });
+    expect(fourth.dropped).toBe(1);
+    expect(parseBoardContent(readFileSync(boardPath, "utf8")).entries).toEqual([
+      "alice：msg-2",
+      "alice：msg-3",
+      "alice：msg-4",
+    ]);
+
+    await compactBoard({ boardPath, keep: 2, expectedTotal: 3, summary: "旧摘要" });
+    await appendMessage("alice：msg-5", { boardPath, cwd: directory, maxEntries: 3 });
+    const sixth = await appendMessage("alice：msg-6", { boardPath, cwd: directory, maxEntries: 3 });
+    expect(sixth.dropped).toBe(1);
+    expect(parseBoardContent(readFileSync(boardPath, "utf8"))).toEqual({
+      summary: "旧摘要",
+      entries: ["alice：msg-4", "alice：msg-5", "alice：msg-6"],
+    });
+    expect(statSync(boardPath).mode & 0o222).toBe(0);
+    expect(() => directAppend(boardPath)).toThrow();
+  });
+
+  it("keeps at most BOARD_MAX_ENTRIES entries by default when appending", async () => {
+    const directory = makeTemporaryDirectory();
+    const boardPath = join(directory, BOARD_FILENAME);
+    const entries = Array.from(
+      { length: BOARD_MAX_ENTRIES },
+      (_, index) => `alice：msg-${index + 1}`,
+    );
+    writeFileSync(boardPath, renderBoardContent({ summary: null, entries }), "utf8");
+
+    const result = await appendMessage("bob：newest", { boardPath, cwd: directory });
+
+    expect(result.dropped).toBe(1);
+    const parsed = parseBoardContent(readFileSync(boardPath, "utf8"));
+    expect(parsed.entries).toHaveLength(BOARD_MAX_ENTRIES);
+    expect(parsed.entries[0]).toBe("alice：msg-2");
+    expect(parsed.entries.at(-1)).toBe("bob：newest");
     expect(statSync(boardPath).mode & 0o222).toBe(0);
   });
 });
@@ -320,7 +368,12 @@ describe("board tool maintenance", () => {
 
     const stats = spawnSync(process.execPath, [boardScript, "stats"], cliOptions);
     expect(stats.status).toBe(0);
-    expect(JSON.parse(stats.stdout)).toMatchObject({ total: 3, limit: 5000, overflow: 0 });
+    expect(JSON.parse(stats.stdout)).toMatchObject({
+      total: 3,
+      limit: 2000,
+      overflow: 0,
+      maxEntries: 4000,
+    });
 
     const overflowPath = join(directory, "overflow-cli.txt");
     const overflow = spawnSync(

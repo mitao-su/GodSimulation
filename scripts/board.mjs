@@ -28,7 +28,8 @@ const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 const LOCK_RETRY_MS = 20;
 const LOCK_TIMEOUT_MS = 5_000;
 const STALE_LOCK_MS = 30_000;
-export const BOARD_RETAIN_LIMIT = 5000;
+export const BOARD_RETAIN_LIMIT = 2000;
+export const BOARD_MAX_ENTRIES = 4000;
 export const BOARD_SUMMARY_START = "<!-- board-summary:start -->";
 export const BOARD_SUMMARY_END = "<!-- board-summary:end -->";
 const MAX_SUMMARY_CHARS = 20_000;
@@ -50,7 +51,9 @@ const USAGE = [
   ' 或：node scripts/board.mjs add "name：content"',
   "维护：node scripts/board.mjs stats",
   "      node scripts/board.mjs overflow --out <临时文件>",
-  "      node scripts/board.mjs compact --expected-total <条数> --summary-file <摘要文件> [--keep 5000]",
+  "      node scripts/board.mjs compact --expected-total <条数> --summary-file <摘要文件> [--keep 2000]",
+  "",
+  `add 自带队列上限：追加后若留言超过 ${BOARD_MAX_ENTRIES} 条，会自动顶掉最早的留言（保留最近 ${BOARD_MAX_ENTRIES} 条）。`,
 ].join("\n");
 
 export class BoardUsageError extends Error {}
@@ -244,19 +247,71 @@ function appendLine(boardPath, entryLine) {
   }
 }
 
+function writeBoardAtomically(boardPath, rendered) {
+  const temporaryPath = `${boardPath}.tmp-${process.pid}-${Date.now()}`;
+  writeFileSync(temporaryPath, rendered, { encoding: "utf8", mode: BOARD_WRITABLE_MODE });
+  chmodSync(boardPath, BOARD_WRITABLE_MODE);
+  try {
+    renameSync(temporaryPath, boardPath);
+  } catch (error) {
+    try {
+      unlinkSync(temporaryPath);
+    } catch {
+      // 临时文件可能已被清理，忽略
+    }
+    chmodSync(boardPath, BOARD_READ_ONLY_MODE);
+    throw error;
+  }
+  chmodSync(boardPath, BOARD_READ_ONLY_MODE);
+}
+
+/**
+ * 追加留言；当留言条数超过 maxEntries 时像队列一样顶掉最早的留言，
+ * 只保留最近 maxEntries 条（已有历史摘要保持不变）。返回被顶掉的条数。
+ */
+function appendEntryWithLimit(boardPath, entryLine, maxEntries) {
+  if (!existsSync(boardPath)) {
+    appendLine(boardPath, entryLine);
+    return 0;
+  }
+  const existing = readFileSync(boardPath, "utf8");
+  if (existing.length === 0) {
+    appendLine(boardPath, entryLine);
+    return 0;
+  }
+  const parsed = parseBoardContent(existing);
+  const entries = [...parsed.entries, entryLine.replace(/\r?\n$/u, "")];
+  const dropped = Math.max(0, entries.length - maxEntries);
+  if (dropped === 0) {
+    appendLine(boardPath, entryLine);
+    return 0;
+  }
+  const rendered = renderBoardContent({
+    summary: parsed.summary,
+    entries: entries.slice(-maxEntries),
+  });
+  writeBoardAtomically(boardPath, rendered);
+  return dropped;
+}
+
 export async function appendMessage(rawInput, options = {}) {
   const entry = parseEntry(rawInput);
   const { projectRoot = defaultProjectRoot, env = process.env, cwd = process.cwd() } = options;
   const boardPath = options.boardPath ?? resolveBoardPath({ projectRoot, env });
+  const maxEntries = options.maxEntries ?? BOARD_MAX_ENTRIES;
+  if (!Number.isInteger(maxEntries) || maxEntries < 1) {
+    throw new BoardUsageError("maxEntries 必须是正整数");
+  }
   assertWorktreeSignature(entry.name, projectRoot, cwd);
   const entryLine = formatEntry(entry);
   const release = await acquireLock(boardPath);
+  let dropped;
   try {
-    appendLine(boardPath, entryLine);
+    dropped = appendEntryWithLimit(boardPath, entryLine, maxEntries);
   } finally {
     release();
   }
-  return { ...entry, path: boardPath, line: entryLine };
+  return { ...entry, path: boardPath, line: entryLine, dropped };
 }
 
 function stripBoardHeader(content) {
@@ -362,6 +417,7 @@ export function getBoardStats(options = {}) {
     total: entries.length,
     limit,
     overflow: Math.max(0, entries.length - limit),
+    maxEntries: BOARD_MAX_ENTRIES,
     summaryLength: summary === null ? 0 : summary.length,
   };
 }
@@ -436,21 +492,7 @@ export async function compactBoard(options = {}) {
     const dropped = entries.length - keep;
     const keptEntries = entries.slice(-keep);
     const rendered = renderBoardContent({ summary, entries: keptEntries });
-    const temporaryPath = `${boardPath}.tmp-${process.pid}-${Date.now()}`;
-    writeFileSync(temporaryPath, rendered, { encoding: "utf8", mode: BOARD_WRITABLE_MODE });
-    chmodSync(boardPath, BOARD_WRITABLE_MODE);
-    try {
-      renameSync(temporaryPath, boardPath);
-    } catch (error) {
-      try {
-        unlinkSync(temporaryPath);
-      } catch {
-        // 临时文件可能已被清理，忽略
-      }
-      chmodSync(boardPath, BOARD_READ_ONLY_MODE);
-      throw error;
-    }
-    chmodSync(boardPath, BOARD_READ_ONLY_MODE);
+    writeBoardAtomically(boardPath, rendered);
     return {
       compacted: true,
       total: entries.length,
@@ -506,7 +548,9 @@ async function main() {
     if (command === "add") {
       if (rest.length === 0) throw new BoardUsageError(USAGE);
       const entry = await appendMessage(rest.join(" "));
-      process.stdout.write(`已追加：${entry.name}：${entry.content}\n`);
+      const droppedNote =
+        entry.dropped > 0 ? `（留言板超过 ${BOARD_MAX_ENTRIES} 条上限，已顶掉最早的 ${entry.dropped} 条）` : "";
+      process.stdout.write(`已追加：${entry.name}：${entry.content}${droppedNote}\n`);
       return;
     }
     if (command === "stats") {
