@@ -111,6 +111,28 @@ describe("appearanceAfter staging", () => {
     expect(committed.agents[0]!.bodyFacts).toEqual(full);
   });
 
+  it("compares nested body facts structurally without a handwritten field list", () => {
+    const base = {
+      schemaVersion: 1 as const,
+      hairColor: "black",
+      bodyCharacteristics: ["tall", "slim"],
+    };
+    const state: AppearanceAfterRuntimeState = {
+      agents: [{ ...agent(), bodyFacts: base }],
+      pending: new Map(),
+    };
+    const nestedDifference = { ...base, bodyCharacteristics: ["tall", "strong"] };
+    const rejected = stageAppearanceAfter(state, call, { ...after(), bodyFacts: nestedDifference });
+    expect(() =>
+      commitAppearanceAfter(rejected, call, { agentId: alice, validate: () => true }),
+    ).toThrow(/cannot rewrite bodyFacts/);
+    const withUndefined = { schemaVersion: 1 as const, hairColor: "black", bodyCharacteristics: ["tall", "slim"], build: undefined };
+    const accepted = stageAppearanceAfter(state, call, { ...after(), bodyFacts: withUndefined });
+    expect(() =>
+      commitAppearanceAfter(accepted, call, { agentId: alice, validate: () => true }),
+    ).not.toThrow();
+  });
+
   it("rejects a failed completion, an unknown call and a bodyFacts rewrite", () => {
     const staged = stageAppearanceAfter(runtime(), call, after());
     expect(() =>
