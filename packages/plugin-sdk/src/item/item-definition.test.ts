@@ -73,6 +73,23 @@ describe("item definition skeleton", () => {
     expect(() => assertItemDefinition(definition)).toThrow();
   });
 
+  it("uses one validation口径 for declarative fields and runtime state", () => {
+    const definition = {
+      id: ItemDefinitionIdSchema.parse("item.apple"),
+      version: "1",
+      displayName: "A".repeat(161),
+      kind: "generic" as const,
+      tags: ["food"],
+      capabilities: ["edible"],
+      capacityUnits: 1,
+      collision: "passable" as const,
+      stateSchema: z.object({}).strict(),
+      initialState: () => ({}),
+    };
+    expect(() => assertItemDefinition(definition)).toThrow();
+    expect(() => assertItemDefinition({ ...definition, displayName: "Apple" })).not.toThrow();
+  });
+
   it("loads a strict declarative definition and rejects fractional capacity", () => {
     const declaration = {
       id: "item.apple",

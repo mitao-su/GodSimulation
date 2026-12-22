@@ -85,6 +85,26 @@ describe("item appearance runtime state", () => {
     ).toThrow(/Duplicate/);
   });
 
+  it("rejects duplicate agent snapshots and items owned by unknown agents", () => {
+    const runtime = state([item("apple", "carried", 1)]);
+    expect(() =>
+      assertItemAppearanceInvariants({ ...runtime, agents: [runtime.agents[0]!, runtime.agents[0]!] }, 9),
+    ).toThrow(/Duplicate agent/);
+    const stranger = item("stranger", "carried", 1);
+    expect(() =>
+      assertItemAppearanceInvariants(
+        {
+          ...runtime,
+          items: [
+            ...runtime.items,
+            { ...stranger, ownership: { kind: "carried", agentId: AgentIdSchema.parse("bob") } },
+          ],
+        },
+        9,
+      ),
+    ).toThrow(/unknown agent/);
+  });
+
   it("projects only the externally visible appearance to observers", () => {
     const projection = toPublicAppearanceProjection(state([], []), alice);
     expect(projection).toEqual({
