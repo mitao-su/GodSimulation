@@ -380,8 +380,13 @@ input:focus-visible {
 }
 
 .world-stage {
-  /* 右下浮层让位契约：缩放控件占距底部 9..53px，错误栈与地图错误都在其上；地图错误出现时控件不渲染。 */
-  --stage-control-band: 62px;
+  /* 右下浮层让位契约：缩放控件占距底部 --stage-control-bottom .. --stage-control-band，错误栈与地图错误都在其上；地图错误出现时控件不渲染。 */
+  --stage-control-bottom: 9px;
+  --stage-control-height: 44px;
+  --stage-control-gap: 9px;
+  --stage-control-band: calc(
+    var(--stage-control-bottom) + var(--stage-control-height) + var(--stage-control-gap)
+  );
   position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -523,8 +528,9 @@ input:focus-visible {
 .world-map__controls {
   position: absolute;
   right: 9px;
-  bottom: 9px;
+  bottom: var(--stage-control-bottom);
   display: flex;
+  height: var(--stage-control-height);
   padding: 3px;
   border: 1px solid #5b6254;
   border-radius: 6px;
@@ -536,7 +542,7 @@ input:focus-visible {
   display: grid;
   place-items: center;
   width: 36px;
-  height: 36px;
+  height: 100%;
   padding: 0;
   border: 0;
   border-radius: 3px;
