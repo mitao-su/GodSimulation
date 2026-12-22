@@ -57,13 +57,22 @@ function main() {
       )
       .all();
     const invalidSnapshots = [];
+    const unsupportedSnapshots = [];
     const latestCausalSnapshotByWorld = new Map();
+    const handledWorlds = new Set();
     for (const row of snapshotRows) {
+      // 只审计每个世界的最新快照；最新版本不认识时明确报错，不许退回旧版本假装审计通过。
+      if (handledWorlds.has(row.world_id)) continue;
+      handledWorlds.add(row.world_id);
       const snapshot = parseSnapshot(row, invalidSnapshots);
-      if (
-        (snapshot?.schemaVersion !== 2 && snapshot?.schemaVersion !== 3) ||
-        latestCausalSnapshotByWorld.has(row.world_id)
-      ) {
+      if (!snapshot) continue;
+      if (snapshot.schemaVersion !== 2 && snapshot.schemaVersion !== 3) {
+        unsupportedSnapshots.push({
+          checkpointId: row.checkpoint_id,
+          schemaVersion: snapshot.schemaVersion,
+          snapshotId: row.id,
+          worldId: row.world_id,
+        });
         continue;
       }
       latestCausalSnapshotByWorld.set(row.world_id, { row, snapshot });
@@ -111,6 +120,7 @@ function main() {
       "integrity: " + (integrityOk ? "ok" : "failed"),
       "causal snapshots audited: " + latestCausalSnapshotByWorld.size,
       "invalid snapshots: " + invalidSnapshots.length,
+      "unsupported snapshot schemas: " + unsupportedSnapshots.length,
       "event tail mismatches: " + tailMismatches.length,
       "duplicate world sequences: " + duplicateWorldSequences.length,
       "duplicate event ids: " + duplicateEventIds.length,
@@ -119,6 +129,18 @@ function main() {
     for (const issue of invalidSnapshots) {
       lines.push(
         "invalid snapshot: world=" + issue.worldId + " snapshot=" + issue.snapshotId,
+      );
+    }
+    for (const issue of unsupportedSnapshots) {
+      lines.push(
+        "unsupported snapshot schema: world=" +
+          issue.worldId +
+          " snapshot=" +
+          issue.snapshotId +
+          " checkpoint=" +
+          (issue.checkpointId ?? "legacy") +
+          " schema_version=" +
+          String(issue.schemaVersion ?? "missing"),
       );
     }
     for (const issue of tailMismatches) {
@@ -168,6 +190,7 @@ function main() {
     if (
       !integrityOk ||
       invalidSnapshots.length > 0 ||
+      unsupportedSnapshots.length > 0 ||
       tailMismatches.length > 0 ||
       duplicateWorldSequences.length > 0 ||
       duplicateEventIds.length > 0 ||

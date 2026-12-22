@@ -118,4 +118,42 @@ describe("world history audit", () => {
     expect(`${invalid.stdout}\n${invalid.stderr}`).toContain(event.eventId);
     expect(`${invalid.stdout}\n${invalid.stderr}`).not.toContain(privateMarker);
   });
+
+  it("reports an unsupported snapshot schema instead of silently skipping the audit", async () => {
+    const runtimeRoot = await mkdtemp(join(tmpdir(), "god-simulation-audit-"));
+    temporaryDirectories.push(runtimeRoot);
+    const filename = join(runtimeRoot, "timeline.sqlite");
+    const store = await createSqliteTimelineStore({ filename });
+    await store.close();
+
+    const raw = new BetterSqlite3(filename);
+    try {
+      raw.prepare("INSERT INTO worlds (world_id, created_at) VALUES (?, ?)").run(
+        "starter-world",
+        "2026-01-01T00:00:00.000Z",
+      );
+      raw
+        .prepare(
+          "INSERT INTO snapshots (world_id, world_version, world_tick, " +
+            "last_event_sequence, checkpoint_id, payload_json) VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .run(
+          "starter-world",
+          1,
+          1,
+          0,
+          "checkpoint:starter-world:1:0",
+          JSON.stringify({ schemaVersion: 99, privateMarker }),
+        );
+    } finally {
+      raw.close();
+    }
+
+    const result = runAudit(filename);
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toContain("causal snapshots audited: 0");
+    expect(result.stdout).toContain("unsupported snapshot schemas: 1");
+    expect(result.stdout).toMatch(/unsupported snapshot schema:.*schema_version=99/u);
+    expect(`${result.stdout}\n${result.stderr}`).not.toContain(privateMarker);
+  });
 });
