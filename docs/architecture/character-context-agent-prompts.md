@@ -2,14 +2,14 @@
 
 > 使用方式：每次派发时，把“公共前缀”和一个“任务块”一起发送给 agent。
 >
-> 当前按已合入主线推进 L1/L2；W1-B-P3 已通过 PR #16 合入，W1-X 正在收口，W2-IF 有未合入接口草案且必须在 W1-X 后 rebase/验收。W5-IF PR #14 当前 head `e81656f`，等待 W4-X 门禁；W6 先行补公共观察字段与回放契约，完成前不派发 W6-A/B。
+> 当前按已合入主线推进 L2；W1-B-P3 已通过 PR #16 合入，W1-X 已合入并完成旧决策协议清理，W2-IF 已开 PR #22 但必须在最新 `work` 上 rebase/验收。W5-IF PR #14 当前 head `e81656f`，等待 W4-X 门禁；W6 先行补公共观察字段与回放契约，完成前不派发 W6-A/B。
 
 ## 派发顺序
 
 TODO、Wave、AGENTS.md 和提示词文档基线已合入 `main`；下面所有施工分支都从包含这份基线的最新 `origin/work` 创建（`work` 暂代集成分支，`main` 保持冻结，所有 PR 的 base 均为 `work`）。
 
-1. W1-A-P1/P2、W1-B-P1/P2、W1-D、direct `core.move` execution 修复（PR #11）、W1-C（PR #13）与 W1-B-P3（PR #16）已合入；当前完成 W1-X 生产死代码收口。
-2. W1-X 合入并通过全量验证后，审查已在 `ce639b4` 上起草的 W2-IF，rebase 到新 `work` 并重新验证；W1-B-P3 是线上快照 owner，W1-X 不得再修改快照版本/迁移。
+1. W1-A-P1/P2、W1-B-P1/P2、W1-D、direct `core.move` execution 修复（PR #11）、W1-C（PR #13）、W1-B-P3（PR #16）与 W1-X 已合入。
+2. W2-IF 已在 `ce639b4` 上起草并开 PR #22，草案早于 W1-X 合入，先 rebase 到最新 `work` 并重新验证；W1-B-P3 是线上快照 owner，W1-X 不得再修改快照版本/迁移。
 3. W2-IF 合入后，并行派 W2-A-P1、W2-B、W2-D；A-P1 合入后滚动派 A-P2；A-P2 与 B 合入后派 W2-X。
 4. W2-X 与 W2-D 合入后派 W3-IF；随后优先并行 W3-A1、A2、A3，空余名额派 B-P1，按各自前置滚动派 B-P2；A1/A2/A3 合入后派 W3-X，不等 W3-B。
 5. 派 W4-IF；随后优先派 W4-A1、A2、B1、C，按前置滚动派 A3、B2；所有 L4 实现合入后派 W4-X。W3-B 与 L4 所有在施工轨合计不得超过四条，名额不足时优先 L4 主线。

@@ -1,6 +1,6 @@
 # 角色上下文、感知与记忆系统 — 并行施工编排（Wave Plan）
 
-> 状态：W1-IF、W1-A-P1/P2、W1-B-P1/P2/P3、W1-D、W2-C、direct `core.move` execution 修复（PR #11）、W1-C（PR #13）已合入；W1-B-P3 于 PR #16（merge `ce639b4`）完成快照 V4 与恢复。当前推进 W1-X；W2-IF 有基于 `ce639b4` 的未合入接口草案，必须在 W1-X 合入后 rebase 并通过验收。W5-IF PR #14 当前 head `e81656f`，仍等待 W4-X 门禁；W6 仍需先补公共观察字段与回放验收契约
+> 状态：W1-IF、W1-A-P1/P2、W1-B-P1/P2/P3、W1-D、W2-C、direct `core.move` execution 修复（PR #11）、W1-C（PR #13）已合入；W1-B-P3 于 PR #16（merge `ce639b4`）完成快照 V4 与恢复；W1-X 已合入并完成旧决策协议清理。W2-IF 已开 PR #22（head `87068dd`，基于 `ce639b4`），仍需 rebase 到 W1-X 合入后的 `work` 并通过验收。W5-IF PR #14 当前 head `e81656f`，仍等待 W4-X 门禁；W6 仍需先补公共观察字段与回放验收契约
 >
 > 行为基线：[《实施 TODO》](./character-context-implementation-todo.md)（下称「TODO」）
 >
@@ -73,12 +73,12 @@ flowchart TB
   W1A --> W1B3["W1-B P3 快照迁移/恢复（PR #16 已合入）"]
   W1C --> W1B3
   W1D --> W1B3
-  W1A --> W1X["W1-X 协议集成（进行中）"]
+  W1A --> W1X["W1-X 协议集成（已合入）"]
   W1B3 --> W1X
   W1C --> W1X
   W1D --> W1X
 
-  W1X --> W2IF["W2-IF 物品/外观/视觉接口（草案待 rebase/验收）"]
+  W1X --> W2IF["W2-IF 物品/外观/视觉接口（PR #22，待 rebase/验收）"]
   W2IF --> W2A["W2-A 物品内核与外观"]
   W2IF --> W2B["W2-B 视觉与 move 回执"]
   W2IF --> W2D["W2-D 声音传播纯算法"]
@@ -122,8 +122,8 @@ flowchart TB
 
 | 层 | 先行 PR | 并行实现轨 | 收口 PR | 最大并行度 |
 | --- | --- | --- | --- | --- |
-| L1 | W1-IF（已合入） | W1-A-P1/P2、W1-B-P1/P2、W1-D、direct `core.move` 修复与 W1-C（PR #13）已合入；W1-B-P3 已通过 PR #16 合入；当前 W1-X | W1-X | 4 |
-| L2 | W2-IF（接口草案在建，尚未合入） | W2-A / W2-B / W2-D（等待 W1-X 与 W2-IF） | W2-X | 4 |
+| L1 | W1-IF（已合入） | W1-A-P1/P2、W1-B-P1/P2、W1-D、direct `core.move` 修复与 W1-C（PR #13）已合入；W1-B-P3 已通过 PR #16 合入；W1-X 已合入 | W1-X | 4 |
+| L2 | W2-IF（PR #22 已开，待 rebase/验收） | W2-A / W2-B / W2-D（等待 W2-IF 合入） | W2-X | 4 |
 | L3 | W3-IF | W3-A1 / W3-A2 / W3-A3；W3-B 作为不阻塞 L4 的并行支线 | W3-X | 4 |
 | L4 | W4-IF | 首批 W4-A1 / W4-A2 / W4-B1 / W4-C；滚动启动 W4-A3 / W4-B2 | W4-X | 4 |
 | L5 | 讨论结论已写回；W5-IF PR #14 head `e81656f` 待 W4-X 后合入 | 暂不派发 W5-A/B/C，等待 W4-X 与 W5-IF 合入 | W5-IF → W5-A/B/C | 4 |
@@ -212,11 +212,11 @@ flowchart TB
 - 删除旧 `taskOptions`、`TaskOptionId`、`offers/buildTaskOptions`、面向模型的 `available_interactions` 查询、调用建立阶段的 `canStart` 预筛，以及全局自动授予核心 operation 路径的残留导出与死代码；旧快照只能经 W1-B-P3 的显式迁移进入新版。
 - 建立跨模块测试：空任务不创建调用；角色未挂载 operation 时不可调用；说明书不随世界状态变化；可绑定调用的世界前置失败发生在首个执行步骤；无效引用走纠错；`read` 在放行后、推进下一 Tick 前完成且 `worldTick` 不变，并可在同一 Tick 连续形成独立调用。
 - 全量五件套通过后才进入 L2。
-- **当前状态**：工作分支 `wave1/w1x-protocol-cleanup-clean` 基于 `ce639b4`，正在删除生产路径中的动态候选与全局 operation 授予残留；提交前仍需验证 direct 首步世界条件失败及旧快照/回放兼容边界。
+- **当前状态**：已合入（`7fe2169`，`refactor: remove legacy decision protocol`），提交正文记录五件套验证通过；生产路径中的动态候选与全局 operation 授予残留已清理，旧 `taskOptions`/`TaskOptionId` 等类型只在旧快照迁移链中按 W1-B-P3 契约保留。
 
 ### W5-IF 记忆 IPC 公共协议（门禁后置）
 
-- **协议 PR**：PR #14（最新提交 `684e498`）已定义 worker/host memory IPC 的请求、结果、身份锁、`requestReceiptSequence`、`resultReceiptSequence`、ack disposition、锁和未实现技术阻塞；局部 protocol lint/typecheck/test 已通过。
+- **协议 PR**：PR #14（最新提交 `e81656f`）已定义 worker/host memory IPC 的请求、结果、身份锁、`requestReceiptSequence`、`resultReceiptSequence`、ack disposition、锁和未实现技术阻塞；局部 protocol lint/typecheck/test 已通过。
 - **当前门禁**：W5-IF 依赖 W4-X 合入后再合入 `work`。在此之前不得派发睡眠状态机、整理落库或 `recall` 运行时实现；不得把 SQLite 状态复制进模拟进程。
 - **保存边界**：请求必须在 Event + Snapshot 检查点之后发出；host 先持久化事实，worker 只在当前 `worldTick` 按接收序应用结果；冻结期间排队，调用被替换后的迟到结果只记 stale 审计。
 
@@ -230,7 +230,7 @@ flowchart TB
 - 一次性定义 L2 所需快照字段片段和序列化端口，但不改线上快照版本；提交该 PR 的 W2-A agent 也是 W2-X 保存格式 owner。
 - 本 PR 补齐上述公共契约的包根导出；后续实现轨不得漂移 W2-B/W2-D 已开始消费的接口。
 - W2-B 只能依赖公开外观读取接口，不能读取 W2-A 私有状态。
-- **当前状态**：工作分支 `wave2/w2if-item-perception-contracts` 基于 `ce639b4` 的接口草案正在审查；它早于 W1-X 合入启动，故必须 rebase 到 W1-X 合入后的 `work`，解决仅限本轨所有权的冲突并重新验证后方可创建/更新 PR。W2-A/B/D 不得基于该未合入分支开工。
+- **当前状态**：PR #22（分支 `wave2/w2if-item-perception-v2`，head `87068dd`）已开但未合入，基线早于 W1-X 合入，故必须 rebase 到 W1-X 合入后的最新 `work`，解决仅限本轨所有权的冲突并重新验证后方可更新/合入 PR。W2-A/B/D 不得基于该未合入分支开工。
 
 ### W2-A 最小物品内核与角色外观
 
