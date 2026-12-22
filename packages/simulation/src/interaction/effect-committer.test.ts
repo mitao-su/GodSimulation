@@ -100,6 +100,21 @@ describe("commitProposal", () => {
     expect(result.reason.message).toContain("body_facts_write");
   });
 
+  it("rejects a bodyFacts effect whose correlation id is not an operation call id", () => {
+    const before = withOwningOperation(simulationTestWorld(), "core.move");
+    const result = commitProposal(before, testPluginRegistry, bodyFactsProposal(), {
+      ...metadata,
+      correlationId: "not a call id!",
+    });
+    expect(result).toMatchObject({
+      accepted: false,
+      reason: { code: "permission_denied" },
+      world: before,
+    });
+    if (result.accepted) return;
+    expect(result.reason.message).toContain("Invalid operation call id");
+  });
+
   it("scopes permissions to the owning operation, not the whole agent definition", () => {
     const registry = {
       getAgent: () => ({

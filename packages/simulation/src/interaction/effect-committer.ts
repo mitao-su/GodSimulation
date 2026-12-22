@@ -1,4 +1,4 @@
-import { JsonValueSchema, type DomainEvent } from "@god-sim/protocol";
+import { JsonValueSchema, OperationCallIdSchema, type DomainEvent } from "@god-sim/protocol";
 import { EffectProposalSchema, assertEffectPermission, type EffectProposal } from "@god-sim/plugin-sdk";
 
 import { createEffectEvents, type EventChange, type EventMetadata } from "./domain-event-factory";
@@ -267,7 +267,16 @@ export function commitProposal(
         if (!agent) {
           return rejected(world, effectIndex, "unknown_agent", `Unknown agent ${effect.agentId}`);
         }
-        const sourceOperation = agent.activeOperations.get(metadata.correlationId as never);
+        const callId = OperationCallIdSchema.safeParse(metadata.correlationId);
+        if (!callId.success) {
+          return rejected(
+            world,
+            effectIndex,
+            "permission_denied",
+            `Invalid operation call id ${metadata.correlationId}`,
+          );
+        }
+        const sourceOperation = agent.activeOperations.get(callId.data);
         if (!sourceOperation) {
           return rejected(
             world,
