@@ -1,3 +1,4 @@
+import { compareStableIds } from "@god-sim/protocol";
 import type {
   AgentId,
   DomainEvent,
@@ -204,7 +205,7 @@ export function advanceOperations(
     world.simulationRulesLock.rules.operations.move.ticksPerCell;
 
   for (const agentId of [...agents.keys()].sort((left, right) =>
-    left.localeCompare(right),
+    compareStableIds(left, right),
   )) {
     let agent = agents.get(agentId)!;
     const callIds = operationCallIdsInTrackOrder(agent.taskTracks);
@@ -715,7 +716,7 @@ export function retryPendingHostedOperationTerminations(
 ): HostedTerminationRetryResult {
   const pending = [...(world.pendingOperationTerminations?.entries() ?? [])].sort(
     ([left], [right]) =>
-      left.localeCompare(right),
+      compareStableIds(left, right),
   );
   if (pending.length === 0) {
     return { kind: "committed", world, events: [], agentIds: [] };
@@ -764,7 +765,7 @@ export function retryPendingHostedOperationTerminations(
       pendingOperationTerminations: new Map(),
     },
     events: [...retryEvents, ...committed.events],
-    agentIds: [...new Set(readyAgents)].sort((left, right) => left.localeCompare(right)),
+    agentIds: [...new Set(readyAgents)].sort((left, right) => compareStableIds(left, right)),
   };
 }
 
@@ -850,8 +851,8 @@ export function advanceHostedOperationBatch(
 ): HostedOperationBatchResult {
   const ordered = [...entries].sort(
     (left, right) =>
-      left.agentId.localeCompare(right.agentId) ||
-      left.operation.callId.localeCompare(right.operation.callId),
+      compareStableIds(left.agentId, right.agentId) ||
+      compareStableIds(left.operation.callId, right.operation.callId),
   );
   const results = ordered.map((entry) => {
     const pending = world.pendingOperationTerminations?.get(entry.operation.callId);

@@ -1,4 +1,5 @@
 import {
+  compareStableIds,
   JsonObjectSchema,
   type AgentId,
   type DomainEvent,
@@ -182,12 +183,12 @@ export function recordFuseResults(
   let world = worldInput;
   const events: DomainEvent[] = [];
   for (const agentId of [...new Set(agentIds)].sort((left, right) =>
-    left.localeCompare(right),
+    compareStableIds(left, right),
   )) {
     const agent = world.agents.get(agentId);
     if (!agent) throw new Error(`Cannot fuse unknown agent ${agentId}`);
     for (const operation of [...agent.activeOperations.values()].sort(
-      (left, right) => left.callId.localeCompare(right.callId),
+      (left, right) => compareStableIds(left.callId, right.callId),
     )) {
       if (isOperationRuntimeCall(operation)) {
         if (!registry.getHostedOperation) {

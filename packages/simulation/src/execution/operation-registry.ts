@@ -1,4 +1,5 @@
 import {
+  compareStableIds,
   DirectOperationReferenceSchema,
   OperationHostDefinitionReferenceSchema,
   OperationHostReferenceSchema,
@@ -83,7 +84,7 @@ export function createOperationRegistry(
   }
 
   for (const registered of [...pluginRegistry.objects.values()].sort(
-    (left, right) => left.definition.id.localeCompare(right.definition.id),
+    (left, right) => compareStableIds(left.definition.id, right.definition.id),
   )) {
     for (const interaction of registered.definition.interactions) {
       register(

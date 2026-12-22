@@ -9,6 +9,7 @@ import {
   type OperationStartResult,
 } from "@god-sim/plugin-sdk";
 import {
+  compareStableIds,
   OperationHostDefinitionIdSchema,
   OperationIdSchema,
   OperationManualSchema,
@@ -351,7 +352,7 @@ function staticHostManual(
       hostDisplayName: agent.displayName,
       operations: [...agentOperationMounts(agent)]
         .sort((left, right) =>
-          left.operationId.localeCompare(right.operationId),
+          compareStableIds(left.operationId, right.operationId),
         )
         .map((operation) => operation.manual),
     });
@@ -364,7 +365,7 @@ function staticHostManual(
       hostDisplayName: object.displayName,
       operations: [...object.interactions]
         .sort((left, right) =>
-          left.manual.operationId.localeCompare(right.manual.operationId),
+          compareStableIds(left.manual.operationId, right.manual.operationId),
         )
         .map((interaction) => interaction.manual),
     });
@@ -777,11 +778,11 @@ export function mountedAgentOperationRuntimes(
   definitions: Iterable<AgentDefinition>,
 ): readonly HostedOperationRuntime[] {
   return [...definitions]
-    .sort((left, right) => left.id.localeCompare(right.id))
+    .sort((left, right) => compareStableIds(left.id, right.id))
     .flatMap((definition) =>
       [...agentOperationMounts(definition)]
         .sort((left, right) =>
-          left.operationId.localeCompare(right.operationId),
+          compareStableIds(left.operationId, right.operationId),
         )
         .map((mount) => bindAgentOperationRuntime(definition, mount)),
     );

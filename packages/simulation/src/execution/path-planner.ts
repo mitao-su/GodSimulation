@@ -1,3 +1,4 @@
+import { compareStableIds } from "@god-sim/protocol";
 import { Path } from "rot-js";
 
 import type { AgentId, Coordinate, EntityId } from "@god-sim/protocol";
@@ -50,7 +51,7 @@ export function findPath(
     if (path.length > 0) candidates.push(path);
   }
 
-  candidates.sort((left, right) => left.length - right.length || pathKey(left).localeCompare(pathKey(right)));
+  candidates.sort((left, right) => left.length - right.length || compareStableIds(pathKey(left), pathKey(right)));
   const shortest = candidates[0];
   return shortest ? { kind: "found", path: shortest } : { kind: "not_found" };
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  compareStableIds,
   EntityIdSchema,
   OperationDurationSchema,
   OperationIdSchema,
@@ -73,7 +74,7 @@ function automaticTraversalObjectsAt(
       const registered = context.registry.getObject(object.definitionId);
       return registered?.definition.traversal !== undefined;
     })
-    .sort((left, right) => left.id.localeCompare(right.id));
+    .sort((left, right) => compareStableIds(left.id, right.id));
 }
 
 function traversalDuration(

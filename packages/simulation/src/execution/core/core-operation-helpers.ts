@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  compareStableIds,
   EntityIdSchema,
   type EntityId,
   type JsonObject,
@@ -28,7 +29,7 @@ export function knownObjects(context: OperationRuntimeContext) {
   const agent = context.world.agents.get(context.agentId);
   if (!agent) throw new Error(`Unknown agent instance: ${context.agentId}`);
   return [...agent.knowledge.objects.values()].sort((left, right) =>
-    left.entityId.localeCompare(right.entityId),
+    compareStableIds(left.entityId, right.entityId),
   );
 }
 
