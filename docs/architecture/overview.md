@@ -262,8 +262,8 @@ A 先占用冰箱
 → 世界进入 THINKING
 → 先原子保存当前检查点
 → 根据角色主观信息组装提示词
-→ 模型对 `HEAD/BODY` 分别返回 `continue` 或 `replace(taskOptionId, arguments)`
-→ 校验请求身份、世界版本、插件锁、候选所属轨道和参数
+→ 模型对 `HEAD/BODY` 分别返回 `continue` 或 `replace`（operation 引用或稳定空任务分支）
+→ 校验请求身份、世界版本、插件锁、operation 与宿主绑定、轨道和参数 Schema
 → 所有必要决策准备完成
 → READY_FOR_RELEASE
 → 玩家放行，或审查关闭时自动放行
@@ -274,11 +274,11 @@ A 先占用冰箱
 
 ## 13. 模型边界
 
-模型请求协议位于 [`decision-contract.ts`](../../packages/protocol/src/model/decision-contract.ts)。程序提供 `taskOptions` 与当前 `activeTasks`，模型返回完整 `TaskDecision`：`head` 和 `body` 都必须明确选择 `continue` 或 `replace(taskOptionId, arguments)`，并附带简短理由。同步占用两轨的候选必须在两项中引用相同候选和相同参数。
+模型请求协议位于 [`decision-contract.ts`](../../packages/protocol/src/model/decision-contract.ts)。程序提供决策身份、主观上下文与当前 `activeTasks`，不再生成动态 `taskOptions` 或 `available_interactions` 白名单；模型返回完整 `DirectTaskDecision`：`head` 和 `body` 都必须明确选择 `continue` 或 `replace`，`replace` 指向 `operationId` + 可选宿主实例 + 参数（或稳定空任务分支），并附带简短理由。同步占用两轨的 operation 必须在两项中引用同一 operation、同一宿主和同一份规范化参数。operation 挂在角色、物品或家具宿主定义上并提供静态说明书，角色通过自身 `read` operation 查询后直接提交。
 
-结果还必须匹配请求 ID、角色 ID、世界 ID、世界版本、思考周期、协议版本和插件锁。过期响应、未提供候选、错误轨道、不同步参数和不符合 Schema 的参数都会在修改世界前被拒绝。所有被请求角色的有效结果到齐后，双轨变更才作为一个批次原子放行。
+结果还必须匹配请求 ID、角色 ID、世界 ID、世界版本、思考周期、协议版本和插件锁。过期响应、未知 operation、无法绑定的宿主、错误轨道、不同步参数和不符合 Schema 的参数都会在修改世界前被拒绝。所有被请求角色的有效结果到齐后，双轨变更才作为一个批次原子放行。
 
-当前语义操作包括移动、等待、观察和家具交互。远处家具只提供移动候选；移动完成并熔断后，到达交互位置的下一轮才提供家具操作。路径、自动开门、改道等确定性步骤属于 operation 内部微步骤，由程序负责。
+当前语义操作包括移动、等待、观察和家具交互。静态说明书不随世界状态变化，距离、能力、占用、材料等世界条件由 operation 在调用建立后的首个执行步骤校验，失败走该 operation 声明的游戏内失败。路径、自动开门、改道等确定性步骤属于 operation 内部微步骤，由程序负责。
 
 ## 14. Event、记忆和保存
 
